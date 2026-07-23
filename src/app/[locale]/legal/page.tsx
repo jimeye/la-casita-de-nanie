@@ -21,8 +21,8 @@ export default async function LegalPage({ params }: { params: Promise<{ locale: 
         <p>La Casita de Nanie — {villa.address}</p>
         <p>{dict.footer.contact}: {villa.contactEmail} — {villa.contactPhone}</p>
         <p>
-          Les réservations effectuées sur ce site sont soumises au paiement d&apos;un acompte de{" "}
-          {villa.depositPercent}% du montant total du séjour. Le solde est réglé directement sur place.
+          Les réservations effectuées sur ce site sont soumises au paiement d&apos;un acompte à la
+          confirmation. Le solde est réglé directement sur place.
         </p>
       </div>
     </div>

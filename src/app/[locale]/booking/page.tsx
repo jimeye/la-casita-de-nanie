@@ -1,16 +1,23 @@
-import { getVilla } from "@/lib/data";
+import { getVilla, getListings } from "@/lib/data";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isLocale, type Locale } from "@/lib/i18n/locales";
 import { notFound } from "next/navigation";
 import Kicker from "@/components/Kicker";
 import BookingFlow from "@/components/booking/BookingFlow";
 
-export default async function BookingPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function BookingPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ listing?: string }>;
+}) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const l = locale as Locale;
   const dict = getDictionary(l);
-  const villa = await getVilla();
+  const [villa, listings] = await Promise.all([getVilla(), getListings()]);
+  const { listing: initialListingId } = await searchParams;
 
   return (
     <div className="mx-auto max-w-5xl px-5 py-20">
@@ -20,14 +27,9 @@ export default async function BookingPage({ params }: { params: Promise<{ locale
         <p className="text-ink/60 text-sm">{dict.booking.subtitle}</p>
       </div>
       <BookingFlow
-        villa={{
-          pricePerNight: villa.pricePerNight,
-          cleaningFee: villa.cleaningFee,
-          depositPercent: villa.depositPercent,
-          minNights: villa.minNights,
-          maxGuests: villa.maxGuests,
-          currency: villa.currency,
-        }}
+        listings={listings.sort((a, b) => a.order - b.order)}
+        currency={villa.currency}
+        initialListingId={initialListingId}
         dict={dict}
         locale={l}
       />

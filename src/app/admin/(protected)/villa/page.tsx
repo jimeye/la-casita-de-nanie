@@ -51,9 +51,6 @@ export default function AdminVillaPage() {
           <Field label="Salles de bain">
             <input type="number" className="input" value={villa.bathrooms} onChange={(e) => setVilla({ ...villa, bathrooms: Number(e.target.value) })} />
           </Field>
-          <Field label="Voyageurs max">
-            <input type="number" className="input" value={villa.maxGuests} onChange={(e) => setVilla({ ...villa, maxGuests: Number(e.target.value) })} />
-          </Field>
           <Field label="Piscine">
             <select className="input" value={villa.hasPool ? "yes" : "no"} onChange={(e) => setVilla({ ...villa, hasPool: e.target.value === "yes" })}>
               <option value="yes">Oui</option>
@@ -66,24 +63,14 @@ export default function AdminVillaPage() {
         </Field>
       </Section>
 
-      <Section title="Tarifs">
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="Prix / nuit">
-            <input type="number" className="input" value={villa.pricePerNight} onChange={(e) => setVilla({ ...villa, pricePerNight: Number(e.target.value) })} />
-          </Field>
-          <Field label="Frais de ménage">
-            <input type="number" className="input" value={villa.cleaningFee} onChange={(e) => setVilla({ ...villa, cleaningFee: Number(e.target.value) })} />
-          </Field>
-          <Field label="Acompte (%)">
-            <input type="number" className="input" value={villa.depositPercent} onChange={(e) => setVilla({ ...villa, depositPercent: Number(e.target.value) })} />
-          </Field>
-          <Field label="Séjour min (nuits)">
-            <input type="number" className="input" value={villa.minNights} onChange={(e) => setVilla({ ...villa, minNights: Number(e.target.value) })} />
-          </Field>
-          <Field label="Devise">
-            <input className="input" value={villa.currency} onChange={(e) => setVilla({ ...villa, currency: e.target.value })} />
-          </Field>
-        </div>
+      <Section title="Devise">
+        <Field label="Devise (utilisée pour toutes les chambres)">
+          <input className="input" value={villa.currency} onChange={(e) => setVilla({ ...villa, currency: e.target.value })} />
+        </Field>
+        <p className="text-xs text-ink/50">
+          Les prix par nuit, frais de ménage, acompte et séjour minimum se gèrent maintenant par
+          chambre / offre dans l&apos;onglet <b>Chambres</b>.
+        </p>
       </Section>
 
       <Section title="Contact">

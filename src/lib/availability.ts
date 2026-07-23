@@ -1,5 +1,8 @@
 import "server-only";
 import { getBookings, getBlockedRanges } from "./data";
+import type { BlockedRange, Booking } from "./data-types";
+
+export const WHOLE_HOUSE_ID = "whole-house";
 
 export type DateRange = { start: string; end: string };
 
@@ -12,19 +15,34 @@ export function rangesOverlap(aStart: string, aEnd: string, bStart: string, bEnd
   return toDate(aStart) < toDate(bEnd) && toDate(bStart) < toDate(aEnd);
 }
 
-export async function getUnavailableRanges(): Promise<DateRange[]> {
+/**
+ * Une réservation "maison entière" bloque toutes les chambres (et réciproquement,
+ * toute chambre réservée bloque l'option maison entière : le propriétaire ne peut
+ * pas quitter les lieux si un voyageur occupe déjà une chambre).
+ */
+export async function getUnavailableRangesForListing(listingId: string): Promise<DateRange[]> {
   const [bookings, blocked] = await Promise.all([getBookings(), getBlockedRanges()]);
 
-  const fromBookings = bookings
-    .filter((b) => b.status !== "cancelled")
-    .map((b) => ({ start: b.checkIn, end: b.checkOut }));
+  const isWholeHouse = listingId === WHOLE_HOUSE_ID;
 
-  const fromBlocked = blocked.map((b) => ({ start: b.start, end: b.end }));
+  const relevantBookings: Booking[] = bookings.filter((b) => {
+    if (b.status === "cancelled") return false;
+    if (isWholeHouse) return true; // toute réservation, quelle que soit la chambre, bloque la maison entière
+    return b.listingId === listingId || b.listingId === WHOLE_HOUSE_ID;
+  });
 
-  return [...fromBookings, ...fromBlocked];
+  const relevantBlocked: BlockedRange[] = blocked.filter((r) => {
+    if (isWholeHouse) return true; // tout blocage manuel, global ou sur une chambre, bloque la maison entière
+    return !r.listingId || r.listingId === listingId;
+  });
+
+  return [
+    ...relevantBookings.map((b) => ({ start: b.checkIn, end: b.checkOut })),
+    ...relevantBlocked.map((r) => ({ start: r.start, end: r.end })),
+  ];
 }
 
-export async function isRangeAvailable(checkIn: string, checkOut: string) {
-  const unavailable = await getUnavailableRanges();
+export async function isListingRangeAvailable(listingId: string, checkIn: string, checkOut: string) {
+  const unavailable = await getUnavailableRangesForListing(listingId);
   return !unavailable.some((r) => rangesOverlap(checkIn, checkOut, r.start, r.end));
 }

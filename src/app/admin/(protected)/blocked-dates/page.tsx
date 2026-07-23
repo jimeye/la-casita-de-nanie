@@ -1,17 +1,22 @@
 "use client";
 import { useEffect, useState } from "react";
-import type { BlockedRange } from "@/lib/data-types";
+import type { BlockedRange, Listing } from "@/lib/data-types";
 
 export default function AdminBlockedDatesPage() {
   const [ranges, setRanges] = useState<BlockedRange[]>([]);
+  const [listings, setListings] = useState<Listing[]>([]);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [reason, setReason] = useState("");
+  const [listingId, setListingId] = useState("");
 
   useEffect(() => {
     fetch("/api/admin/blocked-dates")
       .then((r) => r.json())
       .then(setRanges);
+    fetch("/api/admin/listings")
+      .then((r) => r.json())
+      .then(setListings);
   }, []);
 
   async function addRange() {
@@ -19,7 +24,7 @@ export default function AdminBlockedDatesPage() {
     const res = await fetch("/api/admin/blocked-dates", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ start, end, reason }),
+      body: JSON.stringify({ start, end, reason, listingId: listingId || undefined }),
     });
     const data = await res.json();
     if (data.ok) {
@@ -27,6 +32,7 @@ export default function AdminBlockedDatesPage() {
       setStart("");
       setEnd("");
       setReason("");
+      setListingId("");
     }
   }
 
@@ -36,16 +42,22 @@ export default function AdminBlockedDatesPage() {
     if (data.ok) setRanges(data.ranges);
   }
 
+  function listingLabel(id?: string) {
+    if (!id) return "Toute la maison";
+    return listings.find((l) => l.id === id)?.name.fr || id;
+  }
+
   return (
     <div>
       <h1 className="text-2xl font-serif mb-8">Disponibilités</h1>
       <p className="text-sm text-ink/60 mb-6">
-        Les dates déjà réservées (paiement confirmé) sont automatiquement bloquées. Utilisez ce module pour bloquer
-        manuellement d&apos;autres périodes (travaux, usage personnel…).
+        Les réservations confirmées bloquent automatiquement les dates concernées (une réservation de
+        chambre bloque aussi l&apos;option maison entière). Utilisez ce module pour bloquer manuellement
+        d&apos;autres périodes (travaux, usage personnel…), sur une chambre précise ou sur toute la maison.
       </p>
 
       <div className="border border-black/10 bg-white p-6 mb-8">
-        <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_1fr_auto] gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_1fr_1fr_auto] gap-3">
           <label className="text-sm">
             <span className="text-xs text-ink/50">Début</span>
             <input type="date" className="w-full border border-black/10 px-3 py-2 mt-1" value={start} onChange={(e) => setStart(e.target.value)} />
@@ -53,6 +65,23 @@ export default function AdminBlockedDatesPage() {
           <label className="text-sm">
             <span className="text-xs text-ink/50">Fin</span>
             <input type="date" className="w-full border border-black/10 px-3 py-2 mt-1" value={end} onChange={(e) => setEnd(e.target.value)} />
+          </label>
+          <label className="text-sm">
+            <span className="text-xs text-ink/50">Chambre concernée</span>
+            <select
+              className="w-full border border-black/10 px-3 py-2 mt-1"
+              value={listingId}
+              onChange={(e) => setListingId(e.target.value)}
+            >
+              <option value="">Toute la maison</option>
+              {listings
+                .filter((l) => l.type === "room")
+                .map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name.fr}
+                  </option>
+                ))}
+            </select>
           </label>
           <label className="text-sm">
             <span className="text-xs text-ink/50">Raison (optionnel)</span>
@@ -68,7 +97,8 @@ export default function AdminBlockedDatesPage() {
         {ranges.map((r) => (
           <div key={r.id} className="flex items-center justify-between p-4 text-sm">
             <span>
-              {r.start} → {r.end} {r.reason && <span className="text-ink/50">— {r.reason}</span>}
+              {r.start} → {r.end} <span className="text-ink/50">— {listingLabel(r.listingId)}</span>{" "}
+              {r.reason && <span className="text-ink/50">({r.reason})</span>}
             </span>
             <button onClick={() => removeRange(r.id)} className="text-terracotta text-xs">
               Débloquer

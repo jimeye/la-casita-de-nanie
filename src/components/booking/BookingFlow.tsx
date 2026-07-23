@@ -4,16 +4,8 @@ import { useRouter } from "next/navigation";
 import Calendar from "./Calendar";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import type { Locale } from "@/lib/i18n/locales";
+import type { Listing } from "@/lib/data-types";
 import { nightsBetween, type DateRange } from "@/lib/date-utils";
-
-type VillaPricing = {
-  pricePerNight: number;
-  cleaningFee: number;
-  depositPercent: number;
-  minNights: number;
-  maxGuests: number;
-  currency: string;
-};
 
 type PaymentMethods = { stripe: boolean; paypal: boolean; revolut: boolean };
 
@@ -44,21 +36,103 @@ function loadScript(src: string): Promise<void> {
 }
 
 export default function BookingFlow({
-  villa,
+  listings,
+  currency,
+  initialListingId,
   dict,
   locale,
 }: {
-  villa: VillaPricing;
+  listings: Listing[];
+  currency: string;
+  initialListingId?: string;
   dict: Dictionary;
   locale: Locale;
 }) {
   const router = useRouter();
+  const [listingId, setListingId] = useState<string | null>(
+    initialListingId && listings.some((l) => l.id === initialListingId) ? initialListingId : null
+  );
+  const listing = listings.find((l) => l.id === listingId) || null;
+
+  if (!listing) {
+    return <ListingPicker listings={listings} currency={currency} dict={dict} onSelect={setListingId} />;
+  }
+
+  return (
+    <div>
+      <button
+        onClick={() => setListingId(null)}
+        className="text-sm text-terracotta mb-8 hover:underline"
+      >
+        {dict.booking.changeListing}
+      </button>
+      <ListingBookingForm
+        listing={listing}
+        currency={currency}
+        dict={dict}
+        locale={locale}
+        router={router}
+      />
+    </div>
+  );
+}
+
+function ListingPicker({
+  listings,
+  currency,
+  dict,
+  onSelect,
+}: {
+  listings: Listing[];
+  currency: string;
+  dict: Dictionary;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <div>
+      <p className="text-center text-sm text-ink/60 mb-10">{dict.booking.selectListing}</p>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {listings.map((listing) => (
+          <button
+            key={listing.id}
+            onClick={() => onSelect(listing.id)}
+            className="text-left border border-black/10 p-8 hover:border-terracotta transition-colors"
+          >
+            <p className="text-xs uppercase tracking-[0.2em] text-terracotta mb-3">
+              {listing.type === "whole-house" ? dict.home.wholeHouseBadge : dict.home.roomBadge}
+            </p>
+            <h3 className="text-xl font-serif mb-2">{listing.name.fr}</h3>
+            <p className="text-sm text-ink/60 mb-4">{listing.description.fr}</p>
+            <p className="text-lg font-serif">
+              {listing.pricePerNight} {currency}
+              <span className="text-xs text-ink/50 font-sans"> {dict.home.perNight}</span>
+            </p>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ListingBookingForm({
+  listing,
+  currency,
+  dict,
+  locale,
+  router,
+}: {
+  listing: Listing;
+  currency: string;
+  dict: Dictionary;
+  locale: Locale;
+  router: ReturnType<typeof useRouter>;
+}) {
   const [unavailable, setUnavailable] = useState<DateRange[]>([]);
   const [methods, setMethods] = useState<PaymentMethods>({ stripe: false, paypal: false, revolut: false });
 
   const [checkIn, setCheckIn] = useState<string | null>(null);
   const [checkOut, setCheckOut] = useState<string | null>(null);
-  const [guests, setGuests] = useState(2);
+  const [guests, setGuests] = useState(Math.min(2, listing.capacity));
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -68,7 +142,7 @@ export default function BookingFlow({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/availability")
+    fetch(`/api/availability?listingId=${listing.id}`)
       .then((r) => r.json())
       .then(setUnavailable)
       .catch(() => setUnavailable([]));
@@ -79,11 +153,11 @@ export default function BookingFlow({
         setPaymentMethod(m.stripe ? "stripe" : m.paypal ? "paypal" : m.revolut ? "revolut" : null);
       })
       .catch(() => setMethods({ stripe: false, paypal: false, revolut: false }));
-  }, []);
+  }, [listing.id]);
 
   const nights = checkIn && checkOut ? nightsBetween(checkIn, checkOut) : 0;
-  const subtotal = nights > 0 ? nights * villa.pricePerNight + villa.cleaningFee : 0;
-  const deposit = subtotal > 0 ? Math.round(subtotal * (villa.depositPercent / 100) * 100) / 100 : 0;
+  const subtotal = nights > 0 ? nights * listing.pricePerNight + listing.cleaningFee : 0;
+  const deposit = subtotal > 0 ? Math.round(subtotal * (listing.depositPercent / 100) * 100) / 100 : 0;
   const remaining = subtotal - deposit;
 
   async function handleSubmit(e: React.FormEvent) {
@@ -94,8 +168,8 @@ export default function BookingFlow({
       setError(dict.booking.invalidDates);
       return;
     }
-    if (nights < villa.minNights) {
-      setError(dict.booking.minNights.replace("{min}", String(villa.minNights)));
+    if (nights < listing.minNights) {
+      setError(dict.booking.minNights.replace("{min}", String(listing.minNights)));
       return;
     }
     if (!name || !email || !phone) {
@@ -112,7 +186,17 @@ export default function BookingFlow({
       const bookingRes = await fetch("/api/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ checkIn, checkOut, guests, customerName: name, customerEmail: email, customerPhone: phone, message, locale }),
+        body: JSON.stringify({
+          listingId: listing.id,
+          checkIn,
+          checkOut,
+          guests,
+          customerName: name,
+          customerEmail: email,
+          customerPhone: phone,
+          message,
+          locale,
+        }),
       });
       const bookingData = await bookingRes.json();
       if (!bookingRes.ok || !bookingData.ok) {
@@ -185,136 +269,145 @@ export default function BookingFlow({
   const noMethodsAvailable = !methods.stripe && !methods.paypal && !methods.revolut;
 
   return (
-    <div className="grid md:grid-cols-2 gap-16">
-      <div>
-        <p className="text-sm text-ink/60 mb-6">{dict.booking.selectDates}</p>
-        <Calendar
-          unavailable={unavailable}
-          checkIn={checkIn}
-          checkOut={checkOut}
-          onChange={(a, b) => {
-            setCheckIn(a);
-            setCheckOut(b);
-          }}
-          labels={{
-            available: dict.booking.available,
-            booked: dict.booking.booked,
-            selected: dict.booking.selected,
-            legend: dict.booking.legend,
-          }}
-        />
+    <div>
+      <div className="mb-10 text-center">
+        <p className="text-xs uppercase tracking-[0.2em] text-terracotta mb-2">
+          {listing.type === "whole-house" ? dict.home.wholeHouseBadge : dict.home.roomBadge}
+        </p>
+        <h2 className="text-2xl font-serif">{listing.name.fr}</h2>
       </div>
 
-      <form onSubmit={handleSubmit} className="border border-black/10 p-8">
-        <div className="grid grid-cols-2 gap-4 mb-6 text-sm">
-          <div>
-            <p className="text-ink/50 uppercase tracking-wide text-[11px] mb-1">{dict.booking.checkin}</p>
-            <p className="font-serif text-lg">{checkIn || "—"}</p>
-          </div>
-          <div>
-            <p className="text-ink/50 uppercase tracking-wide text-[11px] mb-1">{dict.booking.checkout}</p>
-            <p className="font-serif text-lg">{checkOut || "—"}</p>
-          </div>
+      <div className="grid md:grid-cols-2 gap-16">
+        <div>
+          <p className="text-sm text-ink/60 mb-6">{dict.booking.selectDates}</p>
+          <Calendar
+            unavailable={unavailable}
+            checkIn={checkIn}
+            checkOut={checkOut}
+            onChange={(a, b) => {
+              setCheckIn(a);
+              setCheckOut(b);
+            }}
+            labels={{
+              available: dict.booking.available,
+              booked: dict.booking.booked,
+              selected: dict.booking.selected,
+              legend: dict.booking.legend,
+            }}
+          />
         </div>
 
-        <label className="block mb-4">
-          <span className="text-xs uppercase tracking-wide text-ink/50">{dict.booking.guests}</span>
-          <input
-            type="number"
-            min={1}
-            max={villa.maxGuests}
-            value={guests}
-            onChange={(e) => setGuests(Number(e.target.value))}
-            className="mt-1 w-full border border-black/10 px-3 py-2 bg-transparent"
-          />
-        </label>
-
-        <label className="block mb-4">
-          <span className="text-xs uppercase tracking-wide text-ink/50">{dict.booking.name}</span>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="mt-1 w-full border border-black/10 px-3 py-2 bg-transparent"
-          />
-        </label>
-
-        <div className="grid grid-cols-2 gap-4 mb-4">
-          <label className="block">
-            <span className="text-xs uppercase tracking-wide text-ink/50">{dict.booking.email}</span>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full border border-black/10 px-3 py-2 bg-transparent"
-            />
-          </label>
-          <label className="block">
-            <span className="text-xs uppercase tracking-wide text-ink/50">{dict.booking.phone}</span>
-            <input
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              className="mt-1 w-full border border-black/10 px-3 py-2 bg-transparent"
-            />
-          </label>
-        </div>
-
-        <label className="block mb-6">
-          <span className="text-xs uppercase tracking-wide text-ink/50">{dict.booking.message}</span>
-          <textarea
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            rows={3}
-            className="mt-1 w-full border border-black/10 px-3 py-2 bg-transparent"
-          />
-        </label>
-
-        {nights > 0 && (
-          <div className="border-t border-black/10 pt-4 mb-6 text-sm space-y-1.5">
-            <Row label={`${dict.booking.pricePerNight} × ${nights} ${dict.common.nightsShort}`} value={`${nights * villa.pricePerNight} ${villa.currency}`} />
-            <Row label={dict.booking.cleaningFee} value={`${villa.cleaningFee} ${villa.currency}`} />
-            <Row label={dict.booking.subtotal} value={`${subtotal} ${villa.currency}`} bold />
-            <Row label={dict.booking.deposit} value={`${deposit.toFixed(2)} ${villa.currency}`} accent />
-            <Row label={dict.booking.remaining} value={`${remaining.toFixed(2)} ${villa.currency}`} />
-          </div>
-        )}
-
-        {!noMethodsAvailable && (
-          <div className="mb-6">
-            <p className="text-xs uppercase tracking-wide text-ink/50 mb-2">{dict.booking.paymentMethod}</p>
-            <div className="flex flex-col gap-2 text-sm">
-              {methods.stripe && (
-                <PaymentOption selected={paymentMethod === "stripe"} onClick={() => setPaymentMethod("stripe")}>
-                  {dict.booking.payWithStripe}
-                </PaymentOption>
-              )}
-              {methods.paypal && (
-                <PaymentOption selected={paymentMethod === "paypal"} onClick={() => setPaymentMethod("paypal")}>
-                  {dict.booking.payWithPaypal}
-                </PaymentOption>
-              )}
-              {methods.revolut && (
-                <PaymentOption selected={paymentMethod === "revolut"} onClick={() => setPaymentMethod("revolut")}>
-                  {dict.booking.payWithRevolut}
-                </PaymentOption>
-              )}
+        <form onSubmit={handleSubmit} className="border border-black/10 p-8">
+          <div className="grid grid-cols-2 gap-4 mb-6 text-sm">
+            <div>
+              <p className="text-ink/50 uppercase tracking-wide text-[11px] mb-1">{dict.booking.checkin}</p>
+              <p className="font-serif text-lg">{checkIn || "—"}</p>
+            </div>
+            <div>
+              <p className="text-ink/50 uppercase tracking-wide text-[11px] mb-1">{dict.booking.checkout}</p>
+              <p className="font-serif text-lg">{checkOut || "—"}</p>
             </div>
           </div>
-        )}
 
-        {noMethodsAvailable && (
-          <p className="text-sm text-ink/50 mb-6">{dict.booking.paymentUnavailable}</p>
-        )}
+          <label className="block mb-4">
+            <span className="text-xs uppercase tracking-wide text-ink/50">{dict.booking.guests}</span>
+            <input
+              type="number"
+              min={1}
+              max={listing.capacity}
+              value={guests}
+              onChange={(e) => setGuests(Number(e.target.value))}
+              className="mt-1 w-full border border-black/10 px-3 py-2 bg-transparent"
+            />
+          </label>
 
-        {error && <p className="text-sm text-terracotta mb-4">{error}</p>}
+          <label className="block mb-4">
+            <span className="text-xs uppercase tracking-wide text-ink/50">{dict.booking.name}</span>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="mt-1 w-full border border-black/10 px-3 py-2 bg-transparent"
+            />
+          </label>
 
-        <button
-          type="submit"
-          disabled={loading || noMethodsAvailable}
-          className="w-full rounded-full bg-terracotta text-white py-3 text-sm tracking-wide hover:bg-terracotta-dark transition-colors disabled:opacity-40"
-        >
-          {loading ? dict.booking.processing : dict.booking.submit}
-        </button>
-      </form>
+          <div className="grid grid-cols-2 gap-4 mb-4">
+            <label className="block">
+              <span className="text-xs uppercase tracking-wide text-ink/50">{dict.booking.email}</span>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="mt-1 w-full border border-black/10 px-3 py-2 bg-transparent"
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs uppercase tracking-wide text-ink/50">{dict.booking.phone}</span>
+              <input
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                className="mt-1 w-full border border-black/10 px-3 py-2 bg-transparent"
+              />
+            </label>
+          </div>
+
+          <label className="block mb-6">
+            <span className="text-xs uppercase tracking-wide text-ink/50">{dict.booking.message}</span>
+            <textarea
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              rows={3}
+              className="mt-1 w-full border border-black/10 px-3 py-2 bg-transparent"
+            />
+          </label>
+
+          {nights > 0 && (
+            <div className="border-t border-black/10 pt-4 mb-6 text-sm space-y-1.5">
+              <Row label={`${dict.booking.pricePerNight} × ${nights} ${dict.common.nightsShort}`} value={`${nights * listing.pricePerNight} ${currency}`} />
+              <Row label={dict.booking.cleaningFee} value={`${listing.cleaningFee} ${currency}`} />
+              <Row label={dict.booking.subtotal} value={`${subtotal} ${currency}`} bold />
+              <Row label={dict.booking.deposit} value={`${deposit.toFixed(2)} ${currency}`} accent />
+              <Row label={dict.booking.remaining} value={`${remaining.toFixed(2)} ${currency}`} />
+            </div>
+          )}
+
+          {!noMethodsAvailable && (
+            <div className="mb-6">
+              <p className="text-xs uppercase tracking-wide text-ink/50 mb-2">{dict.booking.paymentMethod}</p>
+              <div className="flex flex-col gap-2 text-sm">
+                {methods.stripe && (
+                  <PaymentOption selected={paymentMethod === "stripe"} onClick={() => setPaymentMethod("stripe")}>
+                    {dict.booking.payWithStripe}
+                  </PaymentOption>
+                )}
+                {methods.paypal && (
+                  <PaymentOption selected={paymentMethod === "paypal"} onClick={() => setPaymentMethod("paypal")}>
+                    {dict.booking.payWithPaypal}
+                  </PaymentOption>
+                )}
+                {methods.revolut && (
+                  <PaymentOption selected={paymentMethod === "revolut"} onClick={() => setPaymentMethod("revolut")}>
+                    {dict.booking.payWithRevolut}
+                  </PaymentOption>
+                )}
+              </div>
+            </div>
+          )}
+
+          {noMethodsAvailable && (
+            <p className="text-sm text-ink/50 mb-6">{dict.booking.paymentUnavailable}</p>
+          )}
+
+          {error && <p className="text-sm text-terracotta mb-4">{error}</p>}
+
+          <button
+            type="submit"
+            disabled={loading || noMethodsAvailable}
+            className="w-full rounded-full bg-terracotta text-white py-3 text-sm tracking-wide hover:bg-terracotta-dark transition-colors disabled:opacity-40"
+          >
+            {loading ? dict.booking.processing : dict.booking.submit}
+          </button>
+        </form>
+      </div>
     </div>
   );
 }

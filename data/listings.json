@@ -1,0 +1,86 @@
+[
+  {
+    "id": "room-1",
+    "type": "room",
+    "order": 1,
+    "name": {
+      "fr": "Chambre Terracotta",
+      "en": "Terracotta Room",
+      "es": "Habitación Terracota"
+    },
+    "description": {
+      "fr": "Chambre double lumineuse avec vue sur le jardin. Cuisine, salon et piscine partagés.",
+      "en": "Bright double room overlooking the garden. Shared kitchen, living room and pool.",
+      "es": "Habitación doble luminosa con vistas al jardín. Cocina, salón y piscina compartidos."
+    },
+    "capacity": 2,
+    "bedrooms": 1,
+    "pricePerNight": 150,
+    "cleaningFee": 20,
+    "depositPercent": 30,
+    "minNights": 1
+  },
+  {
+    "id": "room-2",
+    "type": "room",
+    "order": 2,
+    "name": {
+      "fr": "Chambre Ocean",
+      "en": "Ocean Room",
+      "es": "Habitación Océano"
+    },
+    "description": {
+      "fr": "Chambre double avec salle de bain attenante. Cuisine, salon et piscine partagés.",
+      "en": "Double room with en-suite bathroom. Shared kitchen, living room and pool.",
+      "es": "Habitación doble con baño privado. Cocina, salón y piscina compartidos."
+    },
+    "capacity": 2,
+    "bedrooms": 1,
+    "pricePerNight": 150,
+    "cleaningFee": 20,
+    "depositPercent": 30,
+    "minNights": 1
+  },
+  {
+    "id": "room-3",
+    "type": "room",
+    "order": 3,
+    "name": {
+      "fr": "Chambre Jardin",
+      "en": "Garden Room",
+      "es": "Habitación Jardín"
+    },
+    "description": {
+      "fr": "Chambre cosy avec accès direct à la terrasse. Cuisine, salon et piscine partagés.",
+      "en": "Cosy room with direct access to the terrace. Shared kitchen, living room and pool.",
+      "es": "Habitación acogedora con acceso directo a la terraza. Cocina, salón y piscina compartidos."
+    },
+    "capacity": 2,
+    "bedrooms": 1,
+    "pricePerNight": 150,
+    "cleaningFee": 20,
+    "depositPercent": 30,
+    "minNights": 1
+  },
+  {
+    "id": "whole-house",
+    "type": "whole-house",
+    "order": 4,
+    "name": {
+      "fr": "La maison entière",
+      "en": "The whole house",
+      "es": "La casa entera"
+    },
+    "description": {
+      "fr": "Privatisez La Casita de Nanie : les 4 chambres, les 3 salles de bain, la piscine et le jardin rien que pour vous, jusqu'à 8 personnes.",
+      "en": "Privatise La Casita de Nanie: all 4 bedrooms, 3 bathrooms, the pool and the garden all to yourselves, up to 8 guests.",
+      "es": "Privatiza La Casita de Nanie: las 4 habitaciones, los 3 baños, la piscina y el jardín solo para ti, hasta 8 personas."
+    },
+    "capacity": 8,
+    "bedrooms": 4,
+    "pricePerNight": 700,
+    "cleaningFee": 90,
+    "depositPercent": 30,
+    "minNights": 3
+  }
+]

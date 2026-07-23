@@ -28,7 +28,7 @@ export async function createStripeCheckoutSession(booking: Booking, siteUrl: str
           currency: booking.currency.toLowerCase(),
           unit_amount: Math.round(booking.depositAmount * 100),
           product_data: {
-            name: "Acompte de réservation - La Casita de Nanie",
+            name: `Acompte - ${booking.listingName}`,
             description: `${booking.checkIn} → ${booking.checkOut} (${booking.nights} nuits)`,
           },
         },

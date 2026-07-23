@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
-import { getVilla, addBooking } from "@/lib/data";
-import { isRangeAvailable } from "@/lib/availability";
+import { getListing, getVilla, addBooking } from "@/lib/data";
+import { isListingRangeAvailable } from "@/lib/availability";
 import { createBookingSchema } from "@/lib/validation";
 import type { Booking } from "@/lib/data-types";
 
@@ -25,22 +25,26 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "Dates invalides" }, { status: 400 });
     }
 
+    const listing = await getListing(input.listingId);
+    if (!listing) {
+      return NextResponse.json({ ok: false, error: "Hébergement introuvable" }, { status: 404 });
+    }
     const villa = await getVilla();
 
-    if (nights < villa.minNights) {
+    if (nights < listing.minNights) {
       return NextResponse.json(
-        { ok: false, error: `Séjour minimum de ${villa.minNights} nuits` },
+        { ok: false, error: `Séjour minimum de ${listing.minNights} nuits` },
         { status: 400 }
       );
     }
-    if (input.guests > villa.maxGuests) {
+    if (input.guests > listing.capacity) {
       return NextResponse.json(
-        { ok: false, error: `${villa.maxGuests} voyageurs maximum` },
+        { ok: false, error: `${listing.capacity} voyageurs maximum` },
         { status: 400 }
       );
     }
 
-    const available = await isRangeAvailable(input.checkIn, input.checkOut);
+    const available = await isListingRangeAvailable(input.listingId, input.checkIn, input.checkOut);
     if (!available) {
       return NextResponse.json(
         { ok: false, error: "Ces dates ne sont plus disponibles" },
@@ -48,17 +52,19 @@ export async function POST(req: Request) {
       );
     }
 
-    const subtotal = nights * villa.pricePerNight + villa.cleaningFee;
-    const depositAmount = Math.round(subtotal * (villa.depositPercent / 100) * 100) / 100;
+    const subtotal = nights * listing.pricePerNight + listing.cleaningFee;
+    const depositAmount = Math.round(subtotal * (listing.depositPercent / 100) * 100) / 100;
 
     const booking: Booking = {
       id: randomUUID(),
+      listingId: listing.id,
+      listingName: listing.name.fr,
       checkIn: input.checkIn,
       checkOut: input.checkOut,
       guests: input.guests,
       nights,
-      pricePerNight: villa.pricePerNight,
-      cleaningFee: villa.cleaningFee,
+      pricePerNight: listing.pricePerNight,
+      cleaningFee: listing.cleaningFee,
       subtotal,
       depositAmount,
       totalAmount: subtotal,

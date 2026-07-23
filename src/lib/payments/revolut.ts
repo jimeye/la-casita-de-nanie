@@ -36,7 +36,7 @@ export async function createRevolutOrder(booking: Booking) {
       currency: booking.currency,
       capture_mode: "AUTOMATIC",
       merchant_order_ext_ref: booking.id,
-      description: `Acompte réservation La Casita de Nanie (${booking.checkIn} → ${booking.checkOut})`,
+      description: `Acompte - ${booking.listingName} (${booking.checkIn} → ${booking.checkOut})`,
     }),
     cache: "no-store",
   });

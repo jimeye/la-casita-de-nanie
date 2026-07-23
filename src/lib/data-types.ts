@@ -14,16 +14,27 @@ export type VillaData = {
   lng: number;
   bedrooms: number;
   bathrooms: number;
-  maxGuests: number;
   hasPool: boolean;
   amenities: LocalizedText[];
+  currency: string;
+  contactEmail: string;
+  contactPhone: string;
+};
+
+export type ListingType = "room" | "whole-house";
+
+export type Listing = {
+  id: string;
+  type: ListingType;
+  order: number;
+  name: LocalizedText;
+  description: LocalizedText;
+  capacity: number;
+  bedrooms: number;
   pricePerNight: number;
   cleaningFee: number;
   depositPercent: number;
   minNights: number;
-  currency: string;
-  contactEmail: string;
-  contactPhone: string;
 };
 
 export type GalleryImage = {
@@ -31,6 +42,7 @@ export type GalleryImage = {
   url: string;
   alt: string;
   order: number;
+  listingId?: string; // undefined = photo générale de la maison
 };
 
 export type BlockedRange = {
@@ -38,6 +50,7 @@ export type BlockedRange = {
   start: string; // ISO date
   end: string; // ISO date
   reason?: string;
+  listingId?: string; // undefined = blocage global (toute la maison)
 };
 
 export type BookingStatus = "pending" | "confirmed" | "cancelled";
@@ -46,6 +59,8 @@ export type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
 
 export type Booking = {
   id: string;
+  listingId: string;
+  listingName: string;
   checkIn: string; // ISO date
   checkOut: string; // ISO date
   guests: number;

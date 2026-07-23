@@ -42,7 +42,7 @@ export async function createPaypalOrder(booking: Booking, siteUrl: string, local
       purchase_units: [
         {
           reference_id: booking.id,
-          description: `Acompte réservation La Casita de Nanie (${booking.checkIn} → ${booking.checkOut})`,
+          description: `Acompte - ${booking.listingName} (${booking.checkIn} → ${booking.checkOut})`,
           amount: {
             currency_code: booking.currency,
             value: booking.depositAmount.toFixed(2),

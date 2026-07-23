@@ -1,18 +1,23 @@
 "use client";
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import type { GalleryImage } from "@/lib/data-types";
+import type { GalleryImage, Listing } from "@/lib/data-types";
 
 export default function AdminGalleryPage() {
   const [images, setImages] = useState<GalleryImage[]>([]);
+  const [listings, setListings] = useState<Listing[]>([]);
   const [newUrl, setNewUrl] = useState("");
   const [newAlt, setNewAlt] = useState("");
+  const [newListingId, setNewListingId] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     fetch("/api/admin/gallery")
       .then((r) => r.json())
       .then(setImages);
+    fetch("/api/admin/listings")
+      .then((r) => r.json())
+      .then(setListings);
   }, []);
 
   async function save(updated: GalleryImage[]) {
@@ -28,14 +33,28 @@ export default function AdminGalleryPage() {
 
   function addImage() {
     if (!newUrl) return;
-    const updated = [...images, { id: crypto.randomUUID(), url: newUrl, alt: newAlt || "La Casita de Nanie", order: images.length + 1 }];
+    const updated = [
+      ...images,
+      {
+        id: crypto.randomUUID(),
+        url: newUrl,
+        alt: newAlt || "La Casita de Nanie",
+        order: images.length + 1,
+        listingId: newListingId || undefined,
+      },
+    ];
     setNewUrl("");
     setNewAlt("");
+    setNewListingId("");
     save(updated);
   }
 
   function removeImage(id: string) {
     save(images.filter((img) => img.id !== id));
+  }
+
+  function updateListingTag(id: string, listingId: string) {
+    save(images.map((img) => (img.id === id ? { ...img, listingId: listingId || undefined } : img)));
   }
 
   function move(index: number, dir: -1 | 1) {
@@ -52,7 +71,7 @@ export default function AdminGalleryPage() {
 
       <div className="border border-black/10 bg-white p-6 mb-8">
         <p className="text-xs uppercase tracking-wide text-ink/50 mb-4">Ajouter une photo (URL déjà hébergée)</p>
-        <div className="grid grid-cols-1 md:grid-cols-[2fr_1fr_auto] gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-[2fr_1fr_1fr_auto] gap-3">
           <input
             placeholder="https://…"
             className="border border-black/10 px-3 py-2"
@@ -65,6 +84,18 @@ export default function AdminGalleryPage() {
             value={newAlt}
             onChange={(e) => setNewAlt(e.target.value)}
           />
+          <select
+            className="border border-black/10 px-3 py-2"
+            value={newListingId}
+            onChange={(e) => setNewListingId(e.target.value)}
+          >
+            <option value="">Général (maison)</option>
+            {listings.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name.fr}
+              </option>
+            ))}
+          </select>
           <button onClick={addImage} className="rounded-full bg-terracotta text-white px-6 py-2 text-sm">
             Ajouter
           </button>
@@ -77,12 +108,26 @@ export default function AdminGalleryPage() {
             <div className="relative aspect-[4/3]">
               <Image src={img.url} alt={img.alt} fill className="object-cover" />
             </div>
-            <div className="p-2 flex items-center justify-between text-xs">
-              <div className="flex gap-1">
-                <button onClick={() => move(i, -1)} className="px-2 py-1 hover:bg-sand-dark">↑</button>
-                <button onClick={() => move(i, 1)} className="px-2 py-1 hover:bg-sand-dark">↓</button>
+            <div className="p-2 space-y-2">
+              <select
+                className="w-full border border-black/10 px-2 py-1 text-xs"
+                value={img.listingId || ""}
+                onChange={(e) => updateListingTag(img.id, e.target.value)}
+              >
+                <option value="">Général (maison)</option>
+                {listings.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name.fr}
+                  </option>
+                ))}
+              </select>
+              <div className="flex items-center justify-between text-xs">
+                <div className="flex gap-1">
+                  <button onClick={() => move(i, -1)} className="px-2 py-1 hover:bg-sand-dark">↑</button>
+                  <button onClick={() => move(i, 1)} className="px-2 py-1 hover:bg-sand-dark">↓</button>
+                </div>
+                <button onClick={() => removeImage(img.id)} className="text-terracotta">Supprimer</button>
               </div>
-              <button onClick={() => removeImage(img.id)} className="text-terracotta">Supprimer</button>
             </div>
           </div>
         ))}

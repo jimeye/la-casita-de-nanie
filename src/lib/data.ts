@@ -3,6 +3,7 @@ import fs from "fs/promises";
 import path from "path";
 import type {
   VillaData,
+  Listing,
   GalleryImage,
   BlockedRange,
   Booking,
@@ -107,6 +108,20 @@ export async function setVilla(payload: VillaData) {
   return payload;
 }
 
+export async function getListings() {
+  return readJson<Listing[]>("listings.json");
+}
+
+export async function setListings(payload: Listing[]) {
+  await writeJson("listings.json", payload);
+  return payload;
+}
+
+export async function getListing(id: string) {
+  const listings = await getListings();
+  return listings.find((l) => l.id === id) ?? null;
+}
+
 export async function getGallery() {
   return readJson<GalleryImage[]>("gallery.json");
 }
@@ -161,6 +176,7 @@ export async function setSettings(payload: SiteSettings) {
 
 export type {
   VillaData,
+  Listing,
   GalleryImage,
   BlockedRange,
   Booking,

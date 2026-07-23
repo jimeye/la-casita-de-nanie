@@ -19,6 +19,7 @@ export function generateCustomerEmailHtml(booking: Booking, villaName: string) {
       <h2 style="font-size:20px;">Merci pour votre réservation, ${booking.customerName} !</h2>
       <p>Votre demande de réservation a bien été enregistrée. Voici le récapitulatif :</p>
       <table style="width:100%; border-collapse: collapse; margin: 16px 0;">
+        <tr><td style="padding:6px 0;">Hébergement</td><td style="text-align:right; font-weight:bold;">${booking.listingName}</td></tr>
         <tr><td style="padding:6px 0;">Arrivée</td><td style="text-align:right; font-weight:bold;">${formatDate(booking.checkIn)}</td></tr>
         <tr><td style="padding:6px 0;">Départ</td><td style="text-align:right; font-weight:bold;">${formatDate(booking.checkOut)}</td></tr>
         <tr><td style="padding:6px 0;">Voyageurs</td><td style="text-align:right; font-weight:bold;">${booking.guests}</td></tr>
@@ -36,6 +37,7 @@ export function generateAdminEmailHtml(booking: Booking) {
   <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; color:#2b2622;">
     <h2>🏝️ Nouvelle réservation</h2>
     <table style="width:100%; border-collapse: collapse;">
+      <tr><td>Hébergement</td><td><b>${booking.listingName}</b></td></tr>
       <tr><td>Client</td><td><b>${booking.customerName}</b></td></tr>
       <tr><td>Email</td><td>${booking.customerEmail}</td></tr>
       <tr><td>Téléphone</td><td>${booking.customerPhone}</td></tr>

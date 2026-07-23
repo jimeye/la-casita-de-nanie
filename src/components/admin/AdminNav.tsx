@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 const links = [
   { href: "/admin", label: "Vue d'ensemble" },
   { href: "/admin/villa", label: "Villa" },
+  { href: "/admin/rooms", label: "Chambres" },
   { href: "/admin/gallery", label: "Galerie" },
   { href: "/admin/bookings", label: "Réservations" },
   { href: "/admin/blocked-dates", label: "Disponibilités" },

@@ -1,14 +1,14 @@
 {
   "name": "La Casita de Nanie",
   "tagline": {
-    "fr": "Villa charme avec piscine privée, au cœur d'Ibiza",
-    "en": "Charming villa with private pool, in the heart of Ibiza",
-    "es": "Villa con encanto y piscina privada, en el corazón de Ibiza"
+    "fr": "Chambres d'hôtes ou villa entière, au cœur d'Ibiza",
+    "en": "Guest rooms or the whole villa, in the heart of Ibiza",
+    "es": "Habitaciones o villa completa, en el corazón de Ibiza"
   },
   "description": {
-    "fr": "Nichée dans un cadre paisible, La Casita de Nanie vous accueille dans 4 chambres lumineuses et 3 salles de bain, autour d'une piscine privée entourée d'une terrasse ombragée. Un lieu idéal pour se ressourcer en famille ou entre amis, à quelques minutes des plus belles plages d'Ibiza.",
-    "en": "Nestled in a peaceful setting, La Casita de Nanie welcomes you with 4 bright bedrooms and 3 bathrooms, around a private pool surrounded by a shaded terrace. An ideal place to unwind with family or friends, just minutes from Ibiza's finest beaches.",
-    "es": "Situada en un entorno tranquilo, La Casita de Nanie te recibe con 4 habitaciones luminosas y 3 baños, alrededor de una piscina privada rodeada de una terraza con sombra. Un lugar ideal para relajarse en familia o con amigos, a pocos minutos de las mejores playas de Ibiza."
+    "fr": "La Casita de Nanie, c'est une maison de 4 chambres et 3 salles de bain, avec piscine privée et terrasse ombragée. Vous pouvez réserver une chambre en mode chambre d'hôtes — vous partagez alors la cuisine, le salon et la piscine — ou privatiser la maison entière pour un séjour en toute intimité.",
+    "en": "La Casita de Nanie is a 4-bedroom, 3-bathroom home with a private pool and shaded terrace. Book a single room guest-house style — sharing the kitchen, living room and pool — or privatise the whole house for a fully private stay.",
+    "es": "La Casita de Nanie es una casa de 4 habitaciones y 3 baños, con piscina privada y terraza con sombra. Puedes reservar una habitación al estilo casa de huéspedes — compartiendo la cocina, el salón y la piscina — o privatizar toda la casa para una estancia totalmente privada."
   },
   "address": "Ibiza, Islas Baleares",
   "city": "Ibiza, Espagne",
@@ -16,7 +16,6 @@
   "lng": 1.4206,
   "bedrooms": 4,
   "bathrooms": 3,
-  "maxGuests": 8,
   "hasPool": true,
   "amenities": [
     { "fr": "Piscine privée", "en": "Private pool", "es": "Piscina privada" },
@@ -28,10 +27,6 @@
     { "fr": "Linge de maison inclus", "en": "Linens included", "es": "Ropa de cama incluida" },
     { "fr": "Proche des plages", "en": "Close to the beaches", "es": "Cerca de las playas" }
   ],
-  "pricePerNight": 450,
-  "cleaningFee": 90,
-  "depositPercent": 30,
-  "minNights": 3,
   "currency": "EUR",
   "contactEmail": "reservations@lacasitadenanie.com",
   "contactPhone": "+34 600 000 000"

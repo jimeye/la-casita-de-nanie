@@ -2,6 +2,12 @@
 
 Site vitrine et réservation en ligne pour la villa **La Casita de Nanie** à Ibiza — Next.js (App Router), responsive/PWA, i18n FR/EN/ES, paiement en ligne (Stripe, PayPal, Revolut) et backoffice admin.
 
+Le site propose deux modes de réservation :
+- **Chambres individuelles** (mode chambre d'hôtes, le propriétaire reste sur place, cuisine/salon/piscine partagés) ;
+- **Maison entière** (privatisation complète, le propriétaire s'absente).
+
+Réserver une chambre bloque automatiquement l'option "maison entière" pour ces dates, et réciproquement — cette logique est gérée dans `src/lib/availability.ts`.
+
 ## Prérequis
 
 - Node.js 18+
@@ -33,7 +39,7 @@ npm run test
 - `src/app/admin` : backoffice (protégé par mot de passe `ADMIN_TOKEN`)
 - `src/app/api` : routes API (publiques, paiements, webhooks, admin)
 - `src/lib` : logique métier (données, auth, emails, paiements, i18n)
-- `data/*.json` : contenu du site (villa, galerie, réservations, dates bloquées, réglages)
+- `data/*.json` : contenu du site (villa, chambres/offres, galerie, réservations, dates bloquées, réglages)
 
 ## Variables d'environnement
 
@@ -63,10 +69,11 @@ Ces webhooks sont un filet de sécurité : la page de succès vérifie aussi dir
 
 Accessible sur `/admin` (redirige vers `/admin/login` si non connecté). Permet de gérer :
 
-- la fiche villa (description multilingue, prix, équipements…)
-- la galerie photos (URL d'image déjà hébergée, ex. Cloudinary/Imgur/S3)
+- la fiche villa (description multilingue, équipements, contact)
+- les chambres et l'offre "maison entière" (nom, description, capacité, prix/nuit, frais de ménage, acompte, séjour minimum)
+- la galerie photos (URL d'image déjà hébergée, ex. Cloudinary/Imgur/S3), chaque photo pouvant être associée à une chambre précise ou rester générale
 - les réservations (statut)
-- les dates bloquées manuellement (en plus des réservations confirmées)
+- les dates bloquées manuellement, globalement ou pour une chambre précise (en plus des réservations confirmées)
 - l'activation de chaque moyen de paiement
 
 ## PWA

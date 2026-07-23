@@ -22,7 +22,13 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const ranges = await getBlockedRanges();
-    const newRange = { id: randomUUID(), start: body.start, end: body.end, reason: body.reason };
+    const newRange = {
+      id: randomUUID(),
+      start: body.start,
+      end: body.end,
+      reason: body.reason,
+      listingId: body.listingId || undefined,
+    };
     const updated = [...ranges, newRange];
     await setBlockedRanges(updated);
     return NextResponse.json({ ok: true, ranges: updated });

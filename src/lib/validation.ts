@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const createBookingSchema = z.object({
+  listingId: z.string().min(1),
   checkIn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   checkOut: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   guests: z.number().int().min(1).max(20),

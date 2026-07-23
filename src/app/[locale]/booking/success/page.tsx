@@ -49,6 +49,7 @@ export default async function BookingSuccessPage({
 
       {booking && (
         <div className="border border-black/10 p-6 text-sm text-left mb-10 space-y-1.5">
+          <Row label="—" value={booking.listingName} />
           <Row label={dict.booking.checkin} value={booking.checkIn} />
           <Row label={dict.booking.checkout} value={booking.checkOut} />
           <Row label={dict.booking.total} value={`${booking.totalAmount} ${booking.currency}`} />
