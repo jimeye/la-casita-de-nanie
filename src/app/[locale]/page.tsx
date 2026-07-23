@@ -1,10 +1,10 @@
-import Image from "next/image";
 import Link from "next/link";
 import { getVilla, getGallery, getListings } from "@/lib/data";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isLocale, type Locale } from "@/lib/i18n/locales";
 import { notFound } from "next/navigation";
 import Kicker from "@/components/Kicker";
+import Slider from "@/components/Slider";
 
 export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -13,7 +13,13 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
 
   const [villa, gallery, listings] = await Promise.all([getVilla(), getGallery(), getListings()]);
   const dict = getDictionary(l);
-  const previewImages = gallery.sort((a, b) => a.order - b.order).slice(0, 6);
+  const houseImages = gallery
+    .filter((img) => !img.listingId)
+    .sort((a, b) => a.order - b.order);
+  const heroImages =
+    houseImages.length > 0
+      ? houseImages.map((img) => ({ url: img.url, alt: img.alt }))
+      : [{ url: "/images/hero.svg", alt: villa.name }];
   const sortedListings = listings.sort((a, b) => a.order - b.order);
   const wholeHouse = listings.find((ls) => ls.type === "whole-house");
 
@@ -21,16 +27,21 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     <div>
       {/* Hero */}
       <section className="relative h-[72vh] min-h-[460px] w-full overflow-hidden">
-        <Image src="/images/hero.svg" alt={villa.name} fill priority className="object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-ink/10 to-transparent" />
-        <div className="absolute inset-0 flex flex-col items-center justify-end text-center px-5 pb-20 text-white">
+        <Slider
+          images={heroImages}
+          controls={false}
+          dots={false}
+          aspectClassName="h-full"
+          overlay={<div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-ink/10 to-transparent pointer-events-none" />}
+        />
+        <div className="absolute inset-0 flex flex-col items-center justify-end text-center px-5 pb-20 text-white pointer-events-none">
           <p className="uppercase tracking-[0.3em] text-xs mb-4 text-gold">{dict.hero.kicker}</p>
           <h1 className="text-5xl md:text-7xl font-serif mb-5">{villa.name}</h1>
           <div className="w-12 h-px bg-white/50 mb-5" />
           <p className="max-w-xl text-white/90 italic font-serif text-lg mb-10">{villa.tagline[l]}</p>
           <Link
             href={`/${l}/booking`}
-            className="rounded-full border border-white/70 px-8 py-3 text-sm tracking-wide hover:bg-white hover:text-ink transition-colors"
+            className="pointer-events-auto rounded-full border border-white/70 px-8 py-3 text-sm tracking-wide hover:bg-white hover:text-ink transition-colors"
           >
             {dict.hero.cta}
           </Link>
@@ -108,7 +119,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         </div>
       </section>
 
-      {/* Gallery preview */}
+      {/* Gallery slider: la maison entière en images */}
       <section className="border-t border-black/10 mx-auto max-w-6xl px-5 py-24">
         <div className="flex items-end justify-between mb-10">
           <div>
@@ -119,13 +130,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
             {dict.home.seeAllPhotos} →
           </Link>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          {previewImages.map((img) => (
-            <div key={img.id} className="relative aspect-[4/3] overflow-hidden">
-              <Image src={img.url} alt={img.alt} fill className="object-cover hover:scale-105 transition-transform duration-700" />
-            </div>
-          ))}
-        </div>
+        <Slider images={heroImages} aspectClassName="aspect-[16/9]" />
       </section>
 
       {/* Location */}
