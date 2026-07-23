@@ -1,0 +1,5 @@
+{
+  "stripeEnabled": true,
+  "paypalEnabled": true,
+  "revolutEnabled": true
+}

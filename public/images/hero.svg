@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">
+  <defs>
+    <linearGradient id="heroSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f6b26b"/>
+      <stop offset="55%" stop-color="#f2c894"/>
+      <stop offset="100%" stop-color="#eaf4f4"/>
+    </linearGradient>
+    <linearGradient id="heroWater" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2a9fb0"/>
+      <stop offset="100%" stop-color="#1c7a8c"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#heroSky)"/>
+  <circle cx="1300" cy="220" r="110" fill="#f9e0a6" opacity="0.9"/>
+  <rect y="560" width="1600" height="340" fill="#e7dcc9"/>
+  <rect x="180" y="470" width="1240" height="200" rx="24" fill="url(#heroWater)"/>
+  <rect x="180" y="470" width="1240" height="26" rx="13" fill="#ffffff" opacity="0.3"/>
+  <rect x="240" y="330" width="640" height="180" fill="#f5efe4"/>
+  <polygon points="200,330 560,190 920,330" fill="#c1652f"/>
+  <rect x="520" y="400" width="90" height="110" fill="#2b2622"/>
+  <rect x="320" y="360" width="70" height="60" fill="#8fc8e0"/>
+  <rect x="720" y="360" width="70" height="60" fill="#8fc8e0"/>
+  <rect x="60" y="700" width="140" height="70" fill="#7a9c6b"/>
+  <rect x="1400" y="700" width="140" height="70" fill="#7a9c6b"/>
+</svg>

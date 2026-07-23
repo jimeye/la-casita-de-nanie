@@ -1,0 +1,8 @@
+[
+  { "id": "img-1", "url": "/images/placeholder-pool.svg", "alt": "Piscine privée", "order": 1 },
+  { "id": "img-2", "url": "/images/placeholder-exterior.svg", "alt": "Extérieur de la villa", "order": 2 },
+  { "id": "img-3", "url": "/images/placeholder-living.svg", "alt": "Salon", "order": 3 },
+  { "id": "img-4", "url": "/images/placeholder-bedroom.svg", "alt": "Chambre", "order": 4 },
+  { "id": "img-5", "url": "/images/placeholder-terrace.svg", "alt": "Terrasse", "order": 5 },
+  { "id": "img-6", "url": "/images/placeholder-bathroom.svg", "alt": "Salle de bain", "order": 6 }
+]
