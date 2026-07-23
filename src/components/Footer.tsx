@@ -22,8 +22,18 @@ export default function Footer({ locale, dict }: { locale: Locale; dict: Diction
           </Link>
         </div>
       </div>
-      <div className="border-t border-white/10 py-4 text-center text-xs text-sand-dark/50">
-        © {new Date().getFullYear()} La Casita de Nanie — {dict.footer.rights}
+      <div className="border-t border-white/10 py-4 text-center text-xs text-sand-dark/50 space-y-1">
+        <p>© {new Date().getFullYear()} La Casita de Nanie — {dict.footer.rights}</p>
+        <p>
+          <a
+            href="https://jjf-v2.vercel.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-white transition-colors"
+          >
+            Webdesign by JJF Creative Studio
+          </a>
+        </p>
       </div>
     </footer>
   );
