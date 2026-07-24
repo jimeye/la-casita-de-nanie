@@ -63,9 +63,30 @@
     "minNights": 1
   },
   {
+    "id": "room-4",
+    "type": "room",
+    "order": 4,
+    "name": {
+      "fr": "Chambre Principale",
+      "en": "Master Room",
+      "es": "Habitación Principal"
+    },
+    "description": {
+      "fr": "La plus spacieuse des 4 chambres, avec salle de bain attenante. Cuisine, salon et piscine partagés.",
+      "en": "The most spacious of the 4 bedrooms, with en-suite bathroom. Shared kitchen, living room and pool.",
+      "es": "La más amplia de las 4 habitaciones, con baño privado. Cocina, salón y piscina compartidos."
+    },
+    "capacity": 2,
+    "bedrooms": 1,
+    "pricePerNight": 200,
+    "cleaningFee": 25,
+    "depositPercent": 30,
+    "minNights": 1
+  },
+  {
     "id": "whole-house",
     "type": "whole-house",
-    "order": 4,
+    "order": 5,
     "name": {
       "fr": "La maison entière",
       "en": "The whole house",

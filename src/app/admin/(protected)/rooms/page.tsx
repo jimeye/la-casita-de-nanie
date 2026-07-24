@@ -71,6 +71,8 @@ export default function AdminRoomsPage() {
       <p className="text-sm text-ink/60 mb-8">
         Gérez ici chaque chambre en location individuelle et l&apos;offre &laquo;&nbsp;maison entière&nbsp;&raquo;.
         Toute réservation sur une chambre bloque automatiquement l&apos;option maison entière, et inversement.
+        Entre les chambres, une nuit où les 3 autres chambres seraient déjà occupées bloque automatiquement
+        la dernière restante : il reste toujours au moins une chambre libre pour vous.
       </p>
 
       <div className="space-y-8">
