@@ -26,7 +26,7 @@ export default function Footer({ locale, dict }: { locale: Locale; dict: Diction
         <p>© {new Date().getFullYear()} La Casita de Nanie — {dict.footer.rights}</p>
         <p>
           <a
-            href="https://jjf-v2.vercel.app"
+            href="https://jjf-studio.agency/"
             target="_blank"
             rel="noopener noreferrer"
             className="hover:text-white transition-colors"
