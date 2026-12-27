@@ -3,15 +3,24 @@ import Link from "next/link";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isLocale, type Locale } from "@/lib/i18n/locales";
 import { notFound } from "next/navigation";
+import { releaseHold } from "@/lib/bookings";
 import PageHeading from "@/components/PageHeading";
 
 export const metadata: Metadata = { robots: { index: false } };
 
-export default async function BookingCancelPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function BookingCancelPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ booking?: string }>;
+}) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const l = locale as Locale;
   const dict = getDictionary(l);
+  const { booking } = await searchParams;
+  if (booking) await releaseHold(booking);
 
   return (
     <div className="mx-auto max-w-4xl pb-28 text-center">

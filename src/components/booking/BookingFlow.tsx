@@ -1,12 +1,15 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Calendar from "./Calendar";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import type { Locale } from "@/lib/i18n/locales";
 import type { Listing } from "@/lib/data-types";
+import { quote } from "@/lib/pricing";
 import { nightsBetween, type DateRange } from "@/lib/date-utils";
 
+type Provider = "stripe" | "paypal" | "revolut";
 type PaymentMethods = { stripe: boolean; paypal: boolean; revolut: boolean };
 
 declare global {
@@ -93,6 +96,7 @@ function ListingPicker({
   return (
     <div>
       <p className="text-center text-lg mb-10">{dict.booking.selectListing}</p>
+      <p className="mx-auto -mt-6 mb-10 max-w-xl text-center font-light">{dict.booking.depositInfo}</p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {listings.map((listing) => (
           <button
@@ -129,146 +133,93 @@ function ListingBookingForm({
   locale: Locale;
   router: ReturnType<typeof useRouter>;
 }) {
-  const [unavailable, setUnavailable] = useState<DateRange[]>([]);
-  const [methods, setMethods] = useState<PaymentMethods>({ stripe: false, paypal: false, revolut: false });
-
+  const t = dict.booking;
+  const [unavailable, setUnavailable] = useState<DateRange[] | null>(null);
+  const [methods, setMethods] = useState<PaymentMethods | null>(null);
   const [checkIn, setCheckIn] = useState<string | null>(null);
   const [checkOut, setCheckOut] = useState<string | null>(null);
-  const [guests, setGuests] = useState(Math.min(2, listing.capacity));
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [message, setMessage] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"stripe" | "paypal" | "revolut" | null>(null);
+  const [chosen, setChosen] = useState<Provider | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`/api/availability?listingId=${listing.id}`)
-      .then((r) => r.json())
-      .then(setUnavailable)
-      .catch(() => setUnavailable([]));
-    fetch("/api/payments/methods")
-      .then((r) => r.json())
-      .then((m: PaymentMethods) => {
-        setMethods(m);
-        setPaymentMethod(m.stripe ? "stripe" : m.paypal ? "paypal" : m.revolut ? "revolut" : null);
+    const load = async <T,>(url: string): Promise<T> => {
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) throw new Error(url);
+      return res.json();
+    };
+    Promise.all([
+      load<DateRange[]>(`/api/availability?listingId=${encodeURIComponent(listing.id)}`),
+      load<PaymentMethods>("/api/payments/methods"),
+    ])
+      .then(([ranges, available]) => {
+        setUnavailable(ranges);
+        setMethods(available);
       })
-      .catch(() => setMethods({ stripe: false, paypal: false, revolut: false }));
-  }, [listing.id]);
+      .catch(() => setError(t.loadError));
+  }, [listing.id, t.loadError]);
 
+  const providers = methods ? (["stripe", "paypal", "revolut"] as const).filter((p) => methods[p]) : [];
+  const provider = chosen ?? providers[0];
+  const providerLabels = { stripe: t.payWithStripe, paypal: t.payWithPaypal, revolut: t.payWithRevolut };
   const nights = checkIn && checkOut ? nightsBetween(checkIn, checkOut) : 0;
-  const subtotal = nights > 0 ? nights * listing.pricePerNight + listing.cleaningFee : 0;
-  const deposit = subtotal > 0 ? Math.round(subtotal * (listing.depositPercent / 100) * 100) / 100 : 0;
-  const remaining = subtotal - deposit;
+  const price = quote(listing, nights);
+  const money = (n: number) => new Intl.NumberFormat(locale, { style: "currency", currency }).format(n);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-
-    if (!checkIn || !checkOut) {
-      setError(dict.booking.invalidDates);
-      return;
-    }
-    if (nights < listing.minNights) {
-      setError(dict.booking.minNights.replace("{min}", String(listing.minNights)));
-      return;
-    }
-    if (!name || !email || !phone) {
-      setError(dict.booking.requiredFields);
-      return;
-    }
-    if (!paymentMethod) {
-      setError(dict.booking.paymentUnavailable);
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const bookingRes = await fetch("/api/bookings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          listingId: listing.id,
-          checkIn,
-          checkOut,
-          guests,
-          customerName: name,
-          customerEmail: email,
-          customerPhone: phone,
-          message,
-          locale,
-        }),
-      });
-      const bookingData = await bookingRes.json();
-      if (!bookingRes.ok || !bookingData.ok) {
-        setError(bookingData.error || dict.booking.invalidDates);
-        setLoading(false);
-        return;
-      }
-      const bookingId = bookingData.booking.id as string;
-
-      if (paymentMethod === "stripe") {
-        const res = await fetch("/api/payments/stripe/create", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ bookingId, locale }),
-        });
-        const data = await res.json();
-        if (data.ok && data.url) {
-          window.location.href = data.url;
-          return;
-        }
-        setError(data.error || dict.booking.paymentUnavailable);
-      } else if (paymentMethod === "paypal") {
-        const res = await fetch("/api/payments/paypal/create", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ bookingId, locale }),
-        });
-        const data = await res.json();
-        if (data.ok && data.url) {
-          window.location.href = data.url;
-          return;
-        }
-        setError(data.error || dict.booking.paymentUnavailable);
-      } else if (paymentMethod === "revolut") {
-        const res = await fetch("/api/payments/revolut/create", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ bookingId, locale }),
-        });
-        const data = await res.json();
-        if (!data.ok || !data.publicId) {
-          setError(data.error || dict.booking.paymentUnavailable);
-          setLoading(false);
-          return;
-        }
-        const embedUrl =
-          data.mode === "live"
-            ? "https://merchant.revolut.com/embed.js"
-            : "https://sandbox-merchant.revolut.com/embed.js";
-        await loadScript(embedUrl);
-        if (!window.RevolutCheckout) {
-          setError(dict.booking.paymentUnavailable);
-          setLoading(false);
-          return;
-        }
-        const instance = await window.RevolutCheckout(data.publicId, data.mode);
-        instance.redirect({
-          successCallback: () =>
-            router.push(`/${locale}/booking/success?booking=${bookingId}&order=${data.orderId}`),
-          cancelCallback: () => router.push(`/${locale}/booking/cancel?booking=${bookingId}`),
-        });
-        return;
-      }
-    } catch {
-      setError(dict.booking.paymentUnavailable);
-    }
-    setLoading(false);
+  /** Traduit le code d'erreur renvoyé par le serveur. */
+  function message(code?: string) {
+    if (code === "minNights") return t.minNights.replace("{min}", String(listing.minNights));
+    return code && code in t ? t[code as keyof typeof t] : t.serverError;
   }
 
-  const noMethodsAvailable = !methods.stripe && !methods.paypal && !methods.revolut;
+  async function post(url: string, body: unknown) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.code);
+    return data;
+  }
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+    if (!checkIn || !checkOut) return setError(t.invalidDates);
+    if (nights < listing.minNights) return setError(message("minNights"));
+    if (!provider) return setError(t.paymentUnavailable);
+
+    setError(null);
+    setLoading(true);
+    try {
+      const { bookingId } = await post("/api/bookings", {
+        ...form,
+        guests: Number(form.guests),
+        listingId: listing.id,
+        checkIn,
+        checkOut,
+        locale,
+      });
+      const payment = await post(`/api/payments/${provider}/create`, { bookingId });
+      if (provider !== "revolut") {
+        window.location.href = payment.url;
+        return;
+      }
+      const host = payment.mode === "live" ? "merchant" : "sandbox-merchant";
+      await loadScript(`https://${host}.revolut.com/embed.js`);
+      if (!window.RevolutCheckout) throw new Error("paymentUnavailable");
+      const checkout = await window.RevolutCheckout(payment.publicId, payment.mode);
+      checkout.redirect({
+        successCallback: () =>
+          router.push(`/${locale}/booking/success?booking=${bookingId}&order=${payment.orderId}`),
+        cancelCallback: () => router.push(`/${locale}/booking/cancel?booking=${bookingId}`),
+      });
+    } catch (err) {
+      setError(message(err instanceof Error ? err.message : undefined));
+      setLoading(false);
+    }
+  }
 
   return (
     <div>
@@ -284,7 +235,7 @@ function ListingBookingForm({
           <p className="mb-6">{dict.booking.selectDates}</p>
           <Calendar
             locale={locale}
-            unavailable={unavailable}
+            unavailable={unavailable ?? []}
             checkIn={checkIn}
             checkOut={checkOut}
             onChange={(a, b) => {
@@ -302,116 +253,88 @@ function ListingBookingForm({
           />
         </div>
 
-        <form onSubmit={handleSubmit} className="rounded-photo border border-ink/35 p-5 md:p-8">
-          <div className="grid grid-cols-2 gap-4 mb-6 text-sm">
+        <form onSubmit={handleSubmit} className="h-fit rounded-photo border border-ink/35 p-5 md:p-8">
+          <div className="mb-6 grid grid-cols-2 gap-4">
             <div>
-              <p className="mb-1">{dict.booking.checkin}</p>
+              <p className="mb-1">{t.checkin}</p>
               <p className="text-xl font-light">{formatDate(checkIn, locale)}</p>
             </div>
             <div>
-              <p className="mb-1">{dict.booking.checkout}</p>
+              <p className="mb-1">{t.checkout}</p>
               <p className="text-xl font-light">{formatDate(checkOut, locale)}</p>
             </div>
           </div>
 
-          <label className="block mb-4">
-            <span>{dict.booking.guests}</span>
-            <input
-              type="number"
-              min={1}
-              max={listing.capacity}
-              value={guests}
-              onChange={(e) => setGuests(Number(e.target.value))}
-              className="field mt-1.5"
-            />
-          </label>
-
-          <label className="block mb-4">
-            <span>{dict.booking.name}</span>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="field mt-1.5"
-            />
-          </label>
-
-          <div className="grid grid-cols-2 gap-4 mb-4">
-            <label className="block">
-              <span>{dict.booking.email}</span>
-              <input
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="field mt-1.5"
-              />
-            </label>
-            <label className="block">
-              <span>{dict.booking.phone}</span>
-              <input
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className="field mt-1.5"
-              />
-            </label>
-          </div>
-
-          <label className="block mb-6">
-            <span>{dict.booking.message}</span>
-            <textarea
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              rows={3}
-              className="field mt-1.5"
-            />
-          </label>
-
           {nights > 0 && (
-            <div className="border-t border-ink/35 pt-4 mb-6 text-sm space-y-1.5">
-              <Row label={`${dict.booking.pricePerNight} × ${nights} ${dict.common.nightsShort}`} value={`${nights * listing.pricePerNight} ${currency}`} />
-              <Row label={dict.booking.cleaningFee} value={`${listing.cleaningFee} ${currency}`} />
-              <Row label={dict.booking.subtotal} value={`${subtotal} ${currency}`} bold />
-              <Row label={dict.booking.deposit} value={`${deposit.toFixed(2)} ${currency}`} accent />
-              <Row label={dict.booking.remaining} value={`${remaining.toFixed(2)} ${currency}`} />
+            <div className="mb-6 space-y-1.5 border-y border-ink/35 py-4">
+              <Row label={`${t.pricePerNight} × ${nights}`} value={money(nights * listing.pricePerNight)} />
+              <Row label={t.cleaningFee} value={money(listing.cleaningFee)} />
+              <Row label={t.total} value={money(price.total)} />
+              <Row label={t.deposit} value={money(price.deposit)} bold />
+              <Row label={t.remaining} value={money(price.balance)} />
             </div>
           )}
 
-          {!noMethodsAvailable && (
-            <div className="mb-6">
-              <p className="mb-2">{dict.booking.paymentMethod}</p>
-              <div className="flex flex-col gap-2 text-sm">
-                {methods.stripe && (
-                  <PaymentOption selected={paymentMethod === "stripe"} onClick={() => setPaymentMethod("stripe")}>
-                    {dict.booking.payWithStripe}
-                  </PaymentOption>
-                )}
-                {methods.paypal && (
-                  <PaymentOption selected={paymentMethod === "paypal"} onClick={() => setPaymentMethod("paypal")}>
-                    {dict.booking.payWithPaypal}
-                  </PaymentOption>
-                )}
-                {methods.revolut && (
-                  <PaymentOption selected={paymentMethod === "revolut"} onClick={() => setPaymentMethod("revolut")}>
-                    {dict.booking.payWithRevolut}
-                  </PaymentOption>
-                )}
+          {methods && providers.length === 0 ? (
+            <div>
+              <p className="mb-6">{t.soon}</p>
+              <Link href={`/${locale}/contact`} className="block rounded-full bg-black py-4 text-center text-white hover:bg-graphite">
+                {t.contactUs}
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <Field label={t.guests}>
+                <input name="guests" type="number" required min={1} max={listing.capacity} defaultValue={Math.min(2, listing.capacity)} className="field mt-1.5" />
+              </Field>
+              <Field label={t.name}>
+                <input name="customerName" required minLength={2} maxLength={120} autoComplete="name" className="field mt-1.5" />
+              </Field>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label={t.email}>
+                  <input name="customerEmail" type="email" required autoComplete="email" className="field mt-1.5" />
+                </Field>
+                <Field label={t.phone}>
+                  <input name="customerPhone" type="tel" required minLength={5} maxLength={40} autoComplete="tel" className="field mt-1.5" />
+                </Field>
               </div>
+              <Field label={t.message}>
+                <textarea name="message" rows={3} maxLength={2000} className="field mt-1.5" />
+              </Field>
+              <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px]" />
+
+              {providers.length > 1 && (
+                <div>
+                  <p className="mb-2">{t.paymentMethod}</p>
+                  <div className="flex flex-col gap-2">
+                    {providers.map((p) => (
+                      <PaymentOption key={p} selected={provider === p} onClick={() => setChosen(p)}>
+                        {providerLabels[p]}
+                      </PaymentOption>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-start gap-3 text-sm">
+                <input id="terms" type="checkbox" required className="mt-0.5 size-5 shrink-0 accent-black" />
+                <p>
+                  <label htmlFor="terms">{t.terms}</label>{" "}
+                  <Link href={`/${locale}/legal`} target="_blank" className="underline">{t.termsLink}</Link>.
+                </p>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading || !methods || !unavailable}
+                className="w-full rounded-full bg-black py-4 text-white transition-colors hover:bg-graphite disabled:opacity-60"
+              >
+                {loading ? t.processing : nights > 0 ? t.paySubmit.replace("{amount}", money(price.deposit)) : t.submit}
+              </button>
+              <p className="text-center text-sm">{t.holdInfo}</p>
             </div>
           )}
-
-          {noMethodsAvailable && (
-            <p className="mb-6">{dict.booking.paymentUnavailable}</p>
-          )}
-
-          {error && <p className="text-error mb-4" role="alert">{error}</p>}
-
-          <button
-            type="submit"
-            disabled={loading || noMethodsAvailable}
-            className="w-full rounded-full bg-black text-white py-4 hover:bg-graphite transition-colors disabled:opacity-40"
-          >
-            {loading ? dict.booking.processing : dict.booking.submit}
-          </button>
+          {error && <p className="mt-4 text-error" role="alert">{error}</p>}
         </form>
       </div>
     </div>
@@ -423,12 +346,21 @@ function formatDate(iso: string | null, locale: Locale) {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale, { dateStyle: "medium", timeZone: "UTC" });
 }
 
-function Row({ label, value, bold, accent }: { label: string; value: string; bold?: boolean; accent?: boolean }) {
+function Row({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
   return (
-    <div className={`flex justify-between ${bold ? "font-medium" : ""} ${accent ? "font-semibold" : ""}`}>
+    <div className={`flex justify-between gap-4 ${bold ? "font-semibold" : ""}`}>
       <span>{label}</span>
-      <span>{value}</span>
+      <span className="whitespace-nowrap">{value}</span>
     </div>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span>{label}</span>
+      {children}
+    </label>
   );
 }
 
