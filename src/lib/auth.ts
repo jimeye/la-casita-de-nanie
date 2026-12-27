@@ -2,13 +2,26 @@ import "server-only";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 
-const SECRET_KEY = process.env.ADMIN_TOKEN || process.env.JWT_SECRET || "change-me-in-production";
 const ALGORITHM = "HS256";
 const COOKIE_NAME = "admin-session";
 const MAX_AGE = 60 * 60 * 24 * 7; // 7 jours
+const MIN_LENGTH = 12;
+
+/**
+ * Mot de passe admin, qui signe aussi les sessions. Sans valeur sûre, il n'y a
+ * volontairement aucun repli : l'admin reste fermé.
+ */
+function getAdminToken(): string | null {
+  const token = process.env.ADMIN_TOKEN;
+  return token && token.length >= MIN_LENGTH ? token : null;
+}
+
+export function isAdminConfigured() {
+  return getAdminToken() !== null;
+}
 
 export async function createSession(token: string) {
-  const adminToken = process.env.ADMIN_TOKEN;
+  const adminToken = getAdminToken();
   if (!adminToken || token !== adminToken) {
     return false;
   }
@@ -17,7 +30,7 @@ export async function createSession(token: string) {
     .setProtectedHeader({ alg: ALGORITHM })
     .setIssuedAt()
     .setExpirationTime(Math.floor(Date.now() / 1000) + MAX_AGE)
-    .sign(new TextEncoder().encode(SECRET_KEY));
+    .sign(new TextEncoder().encode(adminToken));
 
   const cookieStore = await cookies();
   cookieStore.set(COOKIE_NAME, jwt, {
@@ -32,6 +45,9 @@ export async function createSession(token: string) {
 }
 
 export async function verifySession(): Promise<boolean> {
+  const adminToken = getAdminToken();
+  if (!adminToken) return false;
+
   try {
     const cookieStore = await cookies();
     const session = cookieStore.get(COOKIE_NAME);
@@ -42,7 +58,7 @@ export async function verifySession(): Promise<boolean> {
 
     const { payload } = await jwtVerify(
       session.value,
-      new TextEncoder().encode(SECRET_KEY),
+      new TextEncoder().encode(adminToken),
       { algorithms: [ALGORITHM] }
     );
 

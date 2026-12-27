@@ -49,7 +49,7 @@ Voir `.env.example`. Les principales :
 
 | Variable | Description |
 | --- | --- |
-| `ADMIN_TOKEN` | Mot de passe du backoffice admin |
+| `ADMIN_TOKEN` | Mot de passe du backoffice admin (12 caractères minimum ; sans lui, l'admin reste fermé) |
 | `NEXT_PUBLIC_SITE_URL` | URL publique du site (pour les redirections de paiement) |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `ADMIN_EMAIL` | Envoi des emails de confirmation |
 | `GITHUB_TOKEN`, `GITHUB_REPO_OWNER`, `GITHUB_REPO_NAME`, `GITHUB_BRANCH` | Persistance des modifications admin (utile sur Vercel où le système de fichiers est en lecture seule) |

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createSession } from "@/lib/auth";
+import { createSession, isAdminConfigured } from "@/lib/auth";
 import { z } from "zod";
 
 const loginSchema = z.object({
@@ -7,6 +7,12 @@ const loginSchema = z.object({
 });
 
 export async function POST(req: Request) {
+  if (!isAdminConfigured()) {
+    return NextResponse.json(
+      { ok: false, error: "Admin désactivé : définissez ADMIN_TOKEN (12 caractères minimum), puis redéployez." },
+      { status: 503 }
+    );
+  }
   try {
     const body = await req.json();
     const validation = loginSchema.safeParse(body);
