@@ -106,7 +106,7 @@ export default function AdminGalleryPage() {
         {images.map((img, i) => (
           <div key={img.id} className="border border-black/10 bg-white">
             <div className="relative aspect-[4/3]">
-              <Image src={img.url} alt={img.alt} fill className="object-cover" />
+              <Image src={img.url} alt={img.alt} fill unoptimized className="object-cover" />
             </div>
             <div className="p-2 space-y-2">
               <select

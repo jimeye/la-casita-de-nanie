@@ -1,24 +1,38 @@
-import { getGallery } from "@/lib/data";
-import { getDictionary } from "@/lib/i18n/dictionaries";
-import { isLocale, type Locale } from "@/lib/i18n/locales";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { getGallery, getListings } from "@/lib/data";
+import { getDictionary } from "@/lib/i18n/dictionaries";
+import { isLocale } from "@/lib/i18n/locales";
+import { pageMeta } from "@/lib/seo";
 import GalleryGrid from "@/components/GalleryGrid";
-import Kicker from "@/components/Kicker";
+import PageHeading from "@/components/PageHeading";
 
-export default async function GalleryPage({ params }: { params: Promise<{ locale: string }> }) {
+type Props = { params: Promise<{ locale: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale } = await params;
+  if (!isLocale(locale)) return {};
+  const dict = getDictionary(locale);
+  return pageMeta(locale, "/gallery", dict.gallery.title, dict.meta.gallery);
+}
+
+export default async function GalleryPage({ params }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const dict = getDictionary(locale as Locale);
-  const gallery = (await getGallery()).sort((a, b) => a.order - b.order);
+  const dict = getDictionary(locale);
+  const [gallery, listings] = await Promise.all([getGallery(), getListings()]);
 
   return (
-    <div className="mx-auto max-w-6xl px-5 py-20">
-      <div className="text-center mb-12">
-        <Kicker>La Casita de Nanie</Kicker>
-        <h1 className="text-3xl md:text-4xl font-serif mb-3">{dict.gallery.title}</h1>
-        <p className="text-ink/60 text-sm">{dict.gallery.subtitle}</p>
+    <div className="pb-28">
+      <PageHeading title={dict.titles.gallery} intro={dict.gallery.subtitle} />
+      <div className="px-5 md:px-10">
+        <GalleryGrid
+          images={[...gallery].sort((a, b) => a.order - b.order)}
+          listings={[...listings].sort((a, b) => a.order - b.order)}
+          locale={locale}
+          dict={dict}
+        />
       </div>
-      <GalleryGrid images={gallery} />
     </div>
   );
 }

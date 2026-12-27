@@ -81,6 +81,12 @@ export default function AdminVillaPage() {
           <Field label="Téléphone">
             <input className="input" value={villa.contactPhone} onChange={(e) => setVilla({ ...villa, contactPhone: e.target.value })} />
           </Field>
+          <Field label="Instagram (adresse du profil)">
+            <input className="input" value={villa.instagram ?? ""} onChange={(e) => setVilla({ ...villa, instagram: e.target.value })} />
+          </Field>
+          <Field label="Facebook (adresse du profil)">
+            <input className="input" value={villa.facebook ?? ""} onChange={(e) => setVilla({ ...villa, facebook: e.target.value })} />
+          </Field>
         </div>
       </Section>
 

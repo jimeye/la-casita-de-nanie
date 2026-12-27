@@ -2,9 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   images: {
-    // Les photos de la galerie peuvent être hébergées sur n'importe quel service
-    // (Cloudinary, S3, etc.) collé par l'admin depuis le backoffice.
-    unoptimized: true,
+    // Les photos locales sont optimisées. Celles que l'admin colle depuis un autre
+    // hébergeur sont servies telles quelles (voir components/Photo.tsx).
+    formats: ["image/avif", "image/webp"],
   },
 };
 

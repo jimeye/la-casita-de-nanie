@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { locales, defaultLocale } from "@/lib/i18n/locales";
 
 export const config = {
-  matcher: ["/((?!api|admin|_next|images|icons|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest|sw.js).*)"],
+  matcher: ["/((?!api|admin|_next|images|icons|favicon.ico|og|robots.txt|sitemap.xml|manifest.webmanifest|sw.js).*)"],
 };
 
 function detectLocale(req: NextRequest): string {

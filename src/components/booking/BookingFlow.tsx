@@ -55,14 +55,14 @@ export default function BookingFlow({
   const listing = listings.find((l) => l.id === listingId) || null;
 
   if (!listing) {
-    return <ListingPicker listings={listings} currency={currency} dict={dict} onSelect={setListingId} />;
+    return <ListingPicker listings={listings} currency={currency} dict={dict} locale={locale} onSelect={setListingId} />;
   }
 
   return (
     <div>
       <button
         onClick={() => setListingId(null)}
-        className="text-sm text-terracotta mb-8 hover:underline"
+        className="mb-8 underline"
       >
         {dict.booking.changeListing}
       </button>
@@ -81,31 +81,33 @@ function ListingPicker({
   listings,
   currency,
   dict,
+  locale,
   onSelect,
 }: {
   listings: Listing[];
   currency: string;
   dict: Dictionary;
+  locale: Locale;
   onSelect: (id: string) => void;
 }) {
   return (
     <div>
-      <p className="text-center text-sm text-ink/60 mb-10">{dict.booking.selectListing}</p>
+      <p className="text-center text-lg mb-10">{dict.booking.selectListing}</p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {listings.map((listing) => (
           <button
             key={listing.id}
             onClick={() => onSelect(listing.id)}
-            className="text-left border border-black/10 p-8 hover:border-terracotta transition-colors"
+            className="text-left rounded-photo border border-ink/35 p-8 transition-colors duration-500 hover:bg-black hover:text-sand"
           >
-            <p className="text-xs uppercase tracking-[0.2em] text-terracotta mb-3">
+            <p className="text-sm mb-3">
               {listing.type === "whole-house" ? dict.home.wholeHouseBadge : dict.home.roomBadge}
             </p>
-            <h3 className="text-xl font-serif mb-2">{listing.name.fr}</h3>
-            <p className="text-sm text-ink/60 mb-4">{listing.description.fr}</p>
-            <p className="text-lg font-serif">
+            <h2 className="text-4xl mb-3">{listing.name[locale]}</h2>
+            <p className="font-light mb-6">{listing.description[locale]}</p>
+            <p className="text-lg">
               {listing.pricePerNight} {currency}
-              <span className="text-xs text-ink/50 font-sans"> {dict.home.perNight}</span>
+              <span className="text-sm font-light"> {dict.home.perNight}</span>
             </p>
           </button>
         ))}
@@ -271,16 +273,17 @@ function ListingBookingForm({
   return (
     <div>
       <div className="mb-10 text-center">
-        <p className="text-xs uppercase tracking-[0.2em] text-terracotta mb-2">
+        <p className="mb-2">
           {listing.type === "whole-house" ? dict.home.wholeHouseBadge : dict.home.roomBadge}
         </p>
-        <h2 className="text-2xl font-serif">{listing.name.fr}</h2>
+        <h2 className="text-4xl md:text-5xl">{listing.name[locale]}</h2>
       </div>
 
-      <div className="grid md:grid-cols-2 gap-16">
+      <div className="grid lg:grid-cols-2 gap-12 lg:gap-16">
         <div>
-          <p className="text-sm text-ink/60 mb-6">{dict.booking.selectDates}</p>
+          <p className="mb-6">{dict.booking.selectDates}</p>
           <Calendar
+            locale={locale}
             unavailable={unavailable}
             checkIn={checkIn}
             checkOut={checkOut}
@@ -293,75 +296,78 @@ function ListingBookingForm({
               booked: dict.booking.booked,
               selected: dict.booking.selected,
               legend: dict.booking.legend,
+              previous: dict.calendar.previous,
+              next: dict.calendar.next,
             }}
           />
         </div>
 
-        <form onSubmit={handleSubmit} className="border border-black/10 p-8">
+        <form onSubmit={handleSubmit} className="rounded-photo border border-ink/35 p-5 md:p-8">
           <div className="grid grid-cols-2 gap-4 mb-6 text-sm">
             <div>
-              <p className="text-ink/50 uppercase tracking-wide text-[11px] mb-1">{dict.booking.checkin}</p>
-              <p className="font-serif text-lg">{checkIn || "—"}</p>
+              <p className="mb-1">{dict.booking.checkin}</p>
+              <p className="font-serif text-2xl">{checkIn || "—"}</p>
             </div>
             <div>
-              <p className="text-ink/50 uppercase tracking-wide text-[11px] mb-1">{dict.booking.checkout}</p>
-              <p className="font-serif text-lg">{checkOut || "—"}</p>
+              <p className="mb-1">{dict.booking.checkout}</p>
+              <p className="font-serif text-2xl">{checkOut || "—"}</p>
             </div>
           </div>
 
           <label className="block mb-4">
-            <span className="text-xs uppercase tracking-wide text-ink/50">{dict.booking.guests}</span>
+            <span>{dict.booking.guests}</span>
             <input
               type="number"
               min={1}
               max={listing.capacity}
               value={guests}
               onChange={(e) => setGuests(Number(e.target.value))}
-              className="mt-1 w-full border border-black/10 px-3 py-2 bg-transparent"
+              className="field mt-1.5"
             />
           </label>
 
           <label className="block mb-4">
-            <span className="text-xs uppercase tracking-wide text-ink/50">{dict.booking.name}</span>
+            <span>{dict.booking.name}</span>
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="mt-1 w-full border border-black/10 px-3 py-2 bg-transparent"
+              className="field mt-1.5"
             />
           </label>
 
           <div className="grid grid-cols-2 gap-4 mb-4">
             <label className="block">
-              <span className="text-xs uppercase tracking-wide text-ink/50">{dict.booking.email}</span>
+              <span>{dict.booking.email}</span>
               <input
                 type="email"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="mt-1 w-full border border-black/10 px-3 py-2 bg-transparent"
+                className="field mt-1.5"
               />
             </label>
             <label className="block">
-              <span className="text-xs uppercase tracking-wide text-ink/50">{dict.booking.phone}</span>
+              <span>{dict.booking.phone}</span>
               <input
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="mt-1 w-full border border-black/10 px-3 py-2 bg-transparent"
+                className="field mt-1.5"
               />
             </label>
           </div>
 
           <label className="block mb-6">
-            <span className="text-xs uppercase tracking-wide text-ink/50">{dict.booking.message}</span>
+            <span>{dict.booking.message}</span>
             <textarea
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               rows={3}
-              className="mt-1 w-full border border-black/10 px-3 py-2 bg-transparent"
+              className="field mt-1.5"
             />
           </label>
 
           {nights > 0 && (
-            <div className="border-t border-black/10 pt-4 mb-6 text-sm space-y-1.5">
+            <div className="border-t border-ink/35 pt-4 mb-6 text-sm space-y-1.5">
               <Row label={`${dict.booking.pricePerNight} × ${nights} ${dict.common.nightsShort}`} value={`${nights * listing.pricePerNight} ${currency}`} />
               <Row label={dict.booking.cleaningFee} value={`${listing.cleaningFee} ${currency}`} />
               <Row label={dict.booking.subtotal} value={`${subtotal} ${currency}`} bold />
@@ -372,7 +378,7 @@ function ListingBookingForm({
 
           {!noMethodsAvailable && (
             <div className="mb-6">
-              <p className="text-xs uppercase tracking-wide text-ink/50 mb-2">{dict.booking.paymentMethod}</p>
+              <p className="mb-2">{dict.booking.paymentMethod}</p>
               <div className="flex flex-col gap-2 text-sm">
                 {methods.stripe && (
                   <PaymentOption selected={paymentMethod === "stripe"} onClick={() => setPaymentMethod("stripe")}>
@@ -394,15 +400,15 @@ function ListingBookingForm({
           )}
 
           {noMethodsAvailable && (
-            <p className="text-sm text-ink/50 mb-6">{dict.booking.paymentUnavailable}</p>
+            <p className="mb-6">{dict.booking.paymentUnavailable}</p>
           )}
 
-          {error && <p className="text-sm text-terracotta mb-4">{error}</p>}
+          {error && <p className="text-error mb-4" role="alert">{error}</p>}
 
           <button
             type="submit"
             disabled={loading || noMethodsAvailable}
-            className="w-full rounded-full bg-terracotta text-white py-3 text-sm tracking-wide hover:bg-terracotta-dark transition-colors disabled:opacity-40"
+            className="w-full rounded-full bg-black text-white py-4 hover:bg-graphite transition-colors disabled:opacity-40"
           >
             {loading ? dict.booking.processing : dict.booking.submit}
           </button>
@@ -414,7 +420,7 @@ function ListingBookingForm({
 
 function Row({ label, value, bold, accent }: { label: string; value: string; bold?: boolean; accent?: boolean }) {
   return (
-    <div className={`flex justify-between ${bold ? "font-medium" : ""} ${accent ? "text-terracotta" : "text-ink/70"}`}>
+    <div className={`flex justify-between ${bold ? "font-medium" : ""} ${accent ? "font-semibold" : ""}`}>
       <span>{label}</span>
       <span>{value}</span>
     </div>
@@ -426,8 +432,9 @@ function PaymentOption({ selected, onClick, children }: { selected: boolean; onC
     <button
       type="button"
       onClick={onClick}
-      className={`text-left px-4 py-3 border transition-colors ${
-        selected ? "border-terracotta bg-terracotta/5" : "border-black/10 hover:border-black/30"
+      aria-pressed={selected}
+      className={`text-left rounded-[10px] px-4 py-3 border transition-colors ${
+        selected ? "border-black bg-black text-white" : "border-ink/45 hover:border-black"
       }`}
     >
       {children}

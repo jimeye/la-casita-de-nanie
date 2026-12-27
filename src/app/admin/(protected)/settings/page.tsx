@@ -87,7 +87,7 @@ function ProviderRow({
     <div className="flex items-center justify-between border border-black/10 bg-white p-5">
       <div>
         <p className="font-medium">{name}</p>
-        <p className={`text-xs ${configured ? "text-ink/50" : "text-terracotta"}`}>
+        <p className={`text-xs ${configured ? "text-ink/50" : "text-error"}`}>
           {configured ? "Clés API configurées" : "Clés API manquantes (voir README)"}
         </p>
       </div>

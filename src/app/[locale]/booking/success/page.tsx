@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getBookings } from "@/lib/data";
 import { getDictionary } from "@/lib/i18n/dictionaries";
@@ -6,7 +7,9 @@ import { notFound } from "next/navigation";
 import { retrieveStripeSession } from "@/lib/payments/stripe";
 import { getRevolutOrder } from "@/lib/payments/revolut";
 import { markBookingPaid } from "@/lib/booking-confirm";
-import Kicker from "@/components/Kicker";
+import PageHeading from "@/components/PageHeading";
+
+export const metadata: Metadata = { robots: { index: false } };
 
 export default async function BookingSuccessPage({
   params,
@@ -42,13 +45,11 @@ export default async function BookingSuccessPage({
   }
 
   return (
-    <div className="mx-auto max-w-lg px-5 py-28 text-center">
-      <Kicker>La Casita de Nanie</Kicker>
-      <h1 className="text-3xl font-serif mb-4">{dict.success.title}</h1>
-      <p className="text-ink/70 mb-10">{dict.success.text}</p>
+    <div className="mx-auto max-w-4xl pb-28 text-center">
+      <PageHeading title={dict.success.title} intro={dict.success.text} />
 
       {booking && (
-        <div className="border border-black/10 p-6 text-sm text-left mb-10 space-y-1.5">
+        <div className="mx-auto max-w-lg rounded-photo border border-ink/35 p-6 text-left mb-10 space-y-1.5">
           <Row label="—" value={booking.listingName} />
           <Row label={dict.booking.checkin} value={booking.checkIn} />
           <Row label={dict.booking.checkout} value={booking.checkOut} />
@@ -57,7 +58,7 @@ export default async function BookingSuccessPage({
         </div>
       )}
 
-      <Link href={`/${l}`} className="inline-block rounded-full bg-terracotta text-white px-8 py-3 text-sm hover:bg-terracotta-dark transition-colors">
+      <Link href={`/${l}`} className="inline-block rounded-full bg-terracotta text-white px-10 py-4 hover:bg-terracotta-dark transition-colors">
         {dict.success.backHome}
       </Link>
     </div>

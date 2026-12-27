@@ -46,7 +46,7 @@ export default function AdminLoginPage() {
             className="mt-1 w-full border border-black/10 px-3 py-2"
           />
         </label>
-        {error && <p className="text-sm text-terracotta mb-4">{error}</p>}
+        {error && <p className="text-sm text-error mb-4">{error}</p>}
         <button
           type="submit"
           disabled={loading}

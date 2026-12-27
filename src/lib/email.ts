@@ -64,3 +64,25 @@ export async function sendAdminNotificationEmail(booking: Booking) {
     return { success: false, error: error instanceof Error ? error.message : "Unknown error" };
   }
 }
+
+export async function sendContactEmail(msg: { name: string; email: string; phone?: string; message: string }) {
+  const resend = getResend();
+  if (!resend) {
+    console.warn("[email] RESEND_API_KEY not configured, contact message not sent");
+    return { success: false };
+  }
+  try {
+    const { error } = await resend.emails.send({
+      from: fromEmail,
+      to: adminEmail,
+      replyTo: msg.email,
+      subject: `Message du site - ${msg.name.replace(/[\r\n]+/g, " ")}`,
+      text: `Nom : ${msg.name}\nEmail : ${msg.email}\nTéléphone : ${msg.phone || "-"}\n\n${msg.message}`,
+    });
+    if (error) console.error("[email] Error sending contact message:", error);
+    return { success: !error };
+  } catch (error) {
+    console.error("[email] Exception sending contact message:", error);
+    return { success: false };
+  }
+}

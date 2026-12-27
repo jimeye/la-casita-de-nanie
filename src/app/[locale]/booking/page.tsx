@@ -1,9 +1,18 @@
+import type { Metadata } from "next";
 import { getVilla, getListings } from "@/lib/data";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isLocale, type Locale } from "@/lib/i18n/locales";
 import { notFound } from "next/navigation";
-import Kicker from "@/components/Kicker";
+import { pageMeta } from "@/lib/seo";
+import PageHeading from "@/components/PageHeading";
 import BookingFlow from "@/components/booking/BookingFlow";
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params;
+  if (!isLocale(locale)) return {};
+  const dict = getDictionary(locale);
+  return pageMeta(locale, "/booking", dict.nav.booking, dict.meta.booking);
+}
 
 export default async function BookingPage({
   params,
@@ -20,12 +29,9 @@ export default async function BookingPage({
   const { listing: initialListingId } = await searchParams;
 
   return (
-    <div className="mx-auto max-w-5xl px-5 py-20">
-      <div className="text-center mb-14">
-        <Kicker>La Casita de Nanie</Kicker>
-        <h1 className="text-3xl md:text-4xl font-serif mb-3">{dict.booking.title}</h1>
-        <p className="text-ink/60 text-sm">{dict.booking.subtitle}</p>
-      </div>
+    <div className="pb-28">
+      <PageHeading title={dict.titles.booking} intro={dict.booking.subtitle} />
+      <div className="mx-auto max-w-6xl px-5 md:px-10">
       <BookingFlow
         listings={listings.sort((a, b) => a.order - b.order)}
         currency={villa.currency}
@@ -33,6 +39,7 @@ export default async function BookingPage({
         dict={dict}
         locale={l}
       />
+      </div>
     </div>
   );
 }

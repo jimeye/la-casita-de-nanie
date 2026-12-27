@@ -19,6 +19,8 @@ export type VillaData = {
   currency: string;
   contactEmail: string;
   contactPhone: string;
+  instagram?: string; // URL complète
+  facebook?: string; // URL complète
 };
 
 export type ListingType = "room" | "whole-house";

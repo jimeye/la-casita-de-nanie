@@ -16,3 +16,11 @@ export const paymentCreateSchema = z.object({
   bookingId: z.string().min(1),
   locale: z.enum(["fr", "en", "es"]),
 });
+
+export const contactSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  email: z.string().trim().email(),
+  phone: z.string().trim().max(40).optional(),
+  message: z.string().trim().min(5).max(3000),
+  website: z.string().optional(),
+});
