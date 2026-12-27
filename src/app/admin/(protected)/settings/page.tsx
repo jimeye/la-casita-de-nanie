@@ -1,6 +1,6 @@
 "use client";
-import { Loading, PageTitle, Panel, StatusLine, api, useAction, useLoad } from "@/components/admin/ui";
-import type { SiteSettings } from "@/lib/data-types";
+import { Field, Loading, PageTitle, Panel, StatusLine, api, primary, secondary, useAction, useLoad } from "@/components/admin/ui";
+import type { BankAccount, SiteSettings } from "@/lib/data-types";
 
 type Setup = {
   settings: SiteSettings;
@@ -19,17 +19,23 @@ const providers = [
 export default function AdminSettings() {
   const { data, setData, error } = useLoad<Setup>("/api/admin/settings");
   const { status, run, busy } = useAction();
+  const bankAction = useAction();
   if (!data) return <Loading error={error} />;
 
-  async function toggle(key: keyof SiteSettings) {
+  async function toggle(key: "stripeEnabled" | "paypalEnabled" | "revolutEnabled") {
     const settings = { ...data!.settings, [key]: !data!.settings[key] };
     const saved = await run(() => api<SiteSettings>("/api/admin/settings", "PUT", settings));
     if (saved) setData({ ...data!, settings: saved });
   }
 
+  async function saveBank(bank?: BankAccount) {
+    const saved = await bankAction.run(() => api<SiteSettings>("/api/admin/settings", "PUT", { ...data!.settings, bank }));
+    if (saved) setData({ ...data!, settings: saved });
+  }
+
   const checks = [
     { ok: data.database, label: "Base de données", help: "à connecter dans Vercel : sans elle, rien ne peut être enregistré" },
-    { ok: Object.values(data.configured).some(Boolean), label: "Moyen de paiement", help: "ajoutez au moins une clé ci-dessous" },
+    { ok: Boolean(data.settings.bank) || Object.values(data.configured).some(Boolean), label: "Moyen de paiement", help: "enregistrez votre IBAN ci-dessous" },
     { ok: data.email, label: "Emails de confirmation", help: "variables RESEND_API_KEY, RESEND_FROM_EMAIL et ADMIN_EMAIL" },
     ...(data.configured.stripe
       ? [{ ok: data.stripeWebhook, label: "Notifications Stripe", help: "variable STRIPE_WEBHOOK_SECRET : sans elle, un client qui ferme la page après avoir payé n’est pas confirmé" }]
@@ -49,11 +55,12 @@ export default function AdminSettings() {
           ))}
         </ul>
         <p className="mt-5 text-sm">
-          Le client règle 30 % du séjour en ligne, le reste sur place. Les clés se saisissent dans Vercel (Settings, Environment
-          Variables), jamais ici.
+          Le client règle 30 % du séjour à la réservation, le reste sur place.
         </p>
       </Panel>
-      <Panel title="Moyens de paiement proposés">
+      <BankForm bank={data.settings.bank} onSave={saveBank} status={bankAction.status} busy={bankAction.busy} />
+      <Panel title="Paiement en ligne (facultatif)">
+        <p className="text-sm">Les clés se saisissent dans Vercel (Settings, Environment Variables), jamais ici.</p>
         <ul className="divide-y divide-ink/15">
           {providers.map((p) => {
             const on = data.configured[p.id] && data.settings[p.key];
@@ -80,5 +87,56 @@ export default function AdminSettings() {
         <StatusLine status={status} />
       </Panel>
     </div>
+  );
+}
+
+function BankForm({
+  bank,
+  onSave,
+  status,
+  busy,
+}: {
+  bank?: BankAccount;
+  onSave: (bank?: BankAccount) => void;
+  status: React.ComponentProps<typeof StatusLine>["status"];
+  busy: boolean;
+}) {
+  return (
+    <Panel title="Acompte par virement">
+      <form
+        key={bank?.iban}
+        className="grid gap-4 sm:grid-cols-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const f = new FormData(e.currentTarget);
+          onSave({ holder: String(f.get("holder")), iban: String(f.get("iban")), bic: String(f.get("bic")) });
+        }}
+      >
+        <Field label="Titulaire du compte"><input className="field" name="holder" required maxLength={70} defaultValue={bank?.holder} /></Field>
+        <Field label="BIC (facultatif)"><input className="field" name="bic" autoComplete="off" defaultValue={bank?.bic} /></Field>
+        <div className="sm:col-span-2">
+          <Field label="IBAN" hint="Montré seulement aux clients qui viennent de réserver par virement.">
+            <input className="field" name="iban" required autoComplete="off" spellCheck={false} defaultValue={bank?.iban} />
+          </Field>
+        </div>
+        <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
+          <button className={primary} disabled={busy}>Enregistrer l’IBAN</button>
+          {bank && (
+            <button
+              type="button"
+              className={secondary}
+              disabled={busy}
+              onClick={() => window.confirm("Ne plus proposer le virement ? L’IBAN sera effacé.") && onSave(undefined)}
+            >
+              Ne plus proposer le virement
+            </button>
+          )}
+          <StatusLine status={status} />
+        </div>
+      </form>
+      <p className="mt-4 text-sm">
+        Les dates sont retenues 5 jours. Quand le virement arrive, ouvrez la réservation et cliquez sur « Acompte reçu ».
+      </p>
+    </Panel>
   );
 }

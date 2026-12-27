@@ -12,12 +12,14 @@ type Tab = "upcoming" | "waiting" | "past" | "closed";
 function tabOf(b: Booking, today: string): Tab {
   if (b.needsReview) return "waiting";
   if (b.status === "confirmed") return b.checkOut >= today ? "upcoming" : "past";
+  // Un virement en retard peut encore arriver : il reste visible jusqu'à l'annulation
+  if (b.status === "pending" && b.paymentProvider === "transfer") return "waiting";
   return holdsDates(b) ? "waiting" : "closed";
 }
 
 const tabs: { id: Tab; label: string; empty: string }[] = [
   { id: "upcoming", label: "À venir", empty: "Aucune réservation à venir." },
-  { id: "waiting", label: "En attente", empty: "Aucun paiement en cours." },
+  { id: "waiting", label: "En attente", empty: "Aucun paiement attendu." },
   { id: "past", label: "Passées", empty: "Aucun séjour passé." },
   { id: "closed", label: "Annulées", empty: "Aucune réservation annulée ou abandonnée." },
 ];

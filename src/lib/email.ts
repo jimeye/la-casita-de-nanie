@@ -1,7 +1,7 @@
 import "server-only";
 import { Resend } from "resend";
-import type { Booking } from "./data-types";
-import { adminEmail as adminTemplate, customerEmail } from "./email-templates";
+import type { BankAccount, Booking } from "./data-types";
+import { adminEmail as adminTemplate, customerEmail, transferEmail } from "./email-templates";
 
 const fromEmail = process.env.RESEND_FROM_EMAIL || "reservations@lacasitadenanie.com";
 /** Une ou plusieurs adresses, séparées par des virgules. Les réponses des clients vont à la première. */
@@ -37,6 +37,12 @@ export const sendCustomerConfirmationEmail = (b: Booking) =>
 
 export const sendAdminNotificationEmail = (b: Booking) =>
   send({ to: adminEmails, replyTo: b.customerEmail, ...adminTemplate(b) });
+
+export const sendTransferEmails = (b: Booking, bank: BankAccount) =>
+  Promise.all([
+    send({ to: b.customerEmail, replyTo: adminEmails[0], ...transferEmail(b, bank) }),
+    sendAdminNotificationEmail(b),
+  ]);
 
 export const sendContactEmail = (msg: { name: string; email: string; phone?: string; message: string }) =>
   send({

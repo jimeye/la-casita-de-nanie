@@ -74,6 +74,8 @@ Ces webhooks confirment aussi les clients qui ferment la page juste après avoir
 3. Le paiement est vérifié chez le prestataire (montant et devise compris), puis la réservation est confirmée et les emails partent.
 4. Si le paiement arrive trop tard et que les dates ont été reprises, la réservation est signalée « À vérifier » dans l'admin.
 
+**Virement** : proposé dès que l'IBAN est enregistré dans `/admin/settings` (il reste en base, jamais dans le dépôt). Les dates sont retenues 5 jours, au plus tard jusqu'à l'arrivée ; le client reçoit l'IBAN et une référence, et « Acompte reçu » dans l'admin confirme la réservation.
+
 Sans `DATABASE_URL` ou sans moyen de paiement, la page de réservation invite à écrire.
 
 Tests avec base (nom finissant par `_test`, elle est vidée) :

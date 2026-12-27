@@ -4,7 +4,7 @@ import type { AdminAction } from "@/lib/bookings";
 import type { Booking } from "@/lib/data-types";
 import { Badge, Field, Modal, StatusLine, api, formatDate, formatMoney, primary, secondary, useAction } from "./ui";
 
-const providers = { stripe: "Stripe", paypal: "PayPal", revolut: "Revolut", manual: "hors ligne" };
+const providers = { stripe: "Stripe", paypal: "PayPal", revolut: "Revolut", transfer: "virement", manual: "hors ligne" };
 
 export default function BookingDetail({
   booking: initial,
@@ -29,6 +29,7 @@ export default function BookingDetail({
     }
   }
 
+  const awaitingTransfer = b.paymentProvider === "transfer" && b.paymentStatus === "pending" && b.status !== "confirmed";
   const deposit =
     b.paymentStatus === "paid"
       ? `reçu${b.paymentProvider ? ` (${providers[b.paymentProvider]})` : ""}`
@@ -53,13 +54,23 @@ export default function BookingDetail({
         <Line k="Téléphone" v={b.customerPhone ? <a className="underline" href={`tel:${b.customerPhone.replace(/[^+\d]/g, "")}`}>{b.customerPhone}</a> : "-"} />
         <Line k="Total" v={money(b.totalAmount)} />
         <Line k="Acompte 30 %" v={`${money(b.depositAmount)}, ${deposit}`} />
+        {awaitingTransfer && b.status === "pending" && b.holdExpiresAt && <Line k="Dates retenues jusqu’au" v={formatDate(b.holdExpiresAt.slice(0, 10))} />}
         <Line k="Solde sur place" v={`${money(b.balanceAmount)}, ${b.balancePaid ? "réglé" : "à régler"}`} />
         <Line k="Référence" v={b.id.slice(0, 8).toUpperCase()} />
         {b.message && <Line k="Message" v={<span className="whitespace-pre-wrap">{b.message}</span>} />}
       </dl>
 
       <div className="mb-6 flex flex-wrap gap-2 text-sm">
-        {b.status !== "confirmed" && b.paymentStatus !== "refunded" && (
+        {awaitingTransfer && (
+          <button
+            className={primary}
+            disabled={busy}
+            onClick={() => act("depositPaid", `Le virement de ${money(b.depositAmount)} est bien arrivé sur le compte ? La réservation sera confirmée et le client prévenu par email.`)}
+          >
+            Acompte reçu
+          </button>
+        )}
+        {b.status !== "confirmed" && b.paymentStatus !== "refunded" && !awaitingTransfer && (
           <button className={primary} disabled={busy} onClick={() => act("confirm")}>Confirmer</button>
         )}
         {b.paymentStatus === "pending" && b.status === "confirmed" && (

@@ -9,8 +9,8 @@ import type { Listing } from "@/lib/data-types";
 import { quote } from "@/lib/pricing";
 import { nightsBetween, type DateRange } from "@/lib/date-utils";
 
-type Provider = "stripe" | "paypal" | "revolut";
-type PaymentMethods = { stripe: boolean; paypal: boolean; revolut: boolean };
+type Provider = "transfer" | "stripe" | "paypal" | "revolut";
+type PaymentMethods = Record<Provider, boolean>;
 
 declare global {
   interface Window {
@@ -159,9 +159,9 @@ function ListingBookingForm({
       .catch(() => setError(t.loadError));
   }, [listing.id, t.loadError]);
 
-  const providers = methods ? (["stripe", "paypal", "revolut"] as const).filter((p) => methods[p]) : [];
+  const providers = methods ? (["transfer", "stripe", "paypal", "revolut"] as const).filter((p) => methods[p]) : [];
   const provider = chosen ?? providers[0];
-  const providerLabels = { stripe: t.payWithStripe, paypal: t.payWithPaypal, revolut: t.payWithRevolut };
+  const providerLabels = { transfer: t.payWithTransfer, stripe: t.payWithStripe, paypal: t.payWithPaypal, revolut: t.payWithRevolut };
   const nights = checkIn && checkOut ? nightsBetween(checkIn, checkOut) : 0;
   const price = quote(listing, nights);
   const money = (n: number) => new Intl.NumberFormat(locale, { style: "currency", currency }).format(n);
@@ -200,7 +200,12 @@ function ListingBookingForm({
         checkIn,
         checkOut,
         locale,
+        provider,
       });
+      if (provider === "transfer") {
+        router.push(`/${locale}/booking/success?booking=${bookingId}`);
+        return;
+      }
       const payment = await post(`/api/payments/${provider}/create`, { bookingId });
       if (provider !== "revolut") {
         window.location.href = payment.url;
@@ -303,7 +308,7 @@ function ListingBookingForm({
               </Field>
               <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px]" />
 
-              {providers.length > 1 && (
+              {providers.length > 0 && (
                 <div>
                   <p className="mb-2">{t.paymentMethod}</p>
                   <div className="flex flex-col gap-2">
@@ -329,9 +334,9 @@ function ListingBookingForm({
                 disabled={loading || !methods || !unavailable}
                 className="w-full rounded-full bg-black py-4 text-white transition-colors hover:bg-graphite disabled:opacity-60"
               >
-                {loading ? t.processing : nights > 0 ? t.paySubmit.replace("{amount}", money(price.deposit)) : t.submit}
+                {loading ? t.processing : provider === "transfer" ? t.transferSubmit : nights > 0 ? t.paySubmit.replace("{amount}", money(price.deposit)) : t.submit}
               </button>
-              <p className="text-center text-sm">{t.holdInfo}</p>
+              <p className="text-center text-sm">{provider === "transfer" ? t.transferInfo : t.holdInfo}</p>
             </div>
           )}
           {error && <p className="mt-4 text-error" role="alert">{error}</p>}

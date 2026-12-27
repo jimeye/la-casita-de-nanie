@@ -5,10 +5,10 @@ import BookingDetail from "@/components/admin/BookingDetail";
 import NewBooking from "@/components/admin/NewBooking";
 import Planning from "@/components/admin/Planning";
 import { Badge, Loading, PageTitle, Panel, formatDate, formatMoney, primary, useLoad } from "@/components/admin/ui";
-import type { BlockedRange, Booking, Listing } from "@/lib/data-types";
+import type { BlockedRange, Booking, Listing, SiteSettings } from "@/lib/data-types";
 import { addDays, toISODate } from "@/lib/date-utils";
 
-type Setup = { configured: Record<string, boolean>; database: boolean; email: boolean };
+type Setup = { settings: SiteSettings; configured: Record<string, boolean>; database: boolean; email: boolean };
 
 export default function AdminDashboard() {
   const bookings = useLoad<Booking[]>("/api/admin/bookings");
@@ -26,9 +26,10 @@ export default function AdminDashboard() {
   const inAMonth = toISODate(addDays(new Date(), 30));
   const confirmed = bookings.data.filter((b) => b.status === "confirmed");
   const current = confirmed.filter((b) => b.checkOut >= today).sort((a, b) => a.checkIn.localeCompare(b.checkIn));
+  const transfers = bookings.data.filter((b) => b.status === "pending" && b.paymentProvider === "transfer" && b.paymentStatus === "pending");
   const review = bookings.data.filter((b) => b.needsReview);
   const sum = (list: Booking[], key: "depositAmount" | "balanceAmount") => list.reduce((n, b) => n + b[key], 0);
-  const ready = setup.data.database && setup.data.email && Object.values(setup.data.configured).some(Boolean);
+  const ready = setup.data.database && setup.data.email && (Boolean(setup.data.settings.bank) || Object.values(setup.data.configured).some(Boolean));
 
   const stats = [
     { label: "Arrivées sous 30 jours", value: current.filter((b) => b.checkIn >= today && b.checkIn <= inAMonth).length },
@@ -51,6 +52,13 @@ export default function AdminDashboard() {
       {review.map((b) => (
         <button key={b.id} onClick={() => setSelected(b)} className="mb-3 block w-full rounded-photo border border-error p-5 text-left text-error">
           Paiement à vérifier : {b.customerName}, {formatDate(b.checkIn)} au {formatDate(b.checkOut)}
+        </button>
+      ))}
+
+      {transfers.map((b) => (
+        <button key={b.id} onClick={() => setSelected(b)} className="mb-3 flex w-full flex-wrap items-center justify-between gap-3 rounded-photo border border-black p-5 text-left">
+          <span>Virement de {formatMoney(b.depositAmount, b.currency)} : {b.customerName}, référence {b.id.slice(0, 8).toUpperCase()}</span>
+          <Badge booking={b} />
         </button>
       ))}
 

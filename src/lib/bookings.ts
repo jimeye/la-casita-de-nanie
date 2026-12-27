@@ -12,7 +12,7 @@ import {
   updateBooking,
 } from "./data";
 import type { Booking, PaymentProvider } from "./data-types";
-import { isBeforeToday, isRealDate, nightsBetween } from "./date-utils";
+import { addDays, isBeforeToday, isRealDate, nightsBetween } from "./date-utils";
 import { locked } from "./db";
 import { sendAdminNotificationEmail, sendCustomerConfirmationEmail } from "./email";
 import { cancelRevolutOrder } from "./payments/revolut";
@@ -21,6 +21,8 @@ import { quote, toCents } from "./pricing";
 
 /** Durée pendant laquelle les dates sont retenues, un peu plus longue que la session de paiement. */
 export const HOLD_MINUTES = 40;
+/** Un virement met un à trois jours ouvrés à arriver, plus un week-end. */
+export const TRANSFER_HOLD_DAYS = 5;
 const MAX_NIGHTS = 90;
 const MAX_HOLDS_PER_EMAIL = 2;
 
@@ -40,12 +42,19 @@ export async function occupancy(client?: PoolClient): Promise<Occupancy> {
   return { bookings, blocked, listings };
 }
 
+/** Au plus tard la veille de l'arrivée : on n'attend pas un acompte une fois le séjour commencé. */
+export function transferDeadline(checkIn: string, now: Date) {
+  const deadline = addDays(now, TRANSFER_HOLD_DAYS).toISOString();
+  const arrival = `${checkIn}T00:00:00.000Z`;
+  return deadline < arrival ? deadline : arrival;
+}
+
 export type NewBooking = Pick<
   Booking,
   "listingId" | "checkIn" | "checkOut" | "guests" | "customerName" | "customerEmail" | "customerPhone" | "message" | "locale"
 >;
 
-export async function createBooking(input: NewBooking, admin?: { depositPaid: boolean; adminNote?: string }) {
+export async function createBooking(input: NewBooking, admin?: { depositPaid: boolean; adminNote?: string }, byTransfer = false) {
   const { checkIn, checkOut } = input;
   if (!isRealDate(checkIn) || !isRealDate(checkOut)) throw new BookingError("invalidDates");
   const nights = nightsBetween(checkIn, checkOut);
@@ -95,17 +104,20 @@ export async function createBooking(input: NewBooking, admin?: { depositPaid: bo
             status: "pending",
             paymentStatus: "pending",
             source: "online",
-            holdExpiresAt: new Date(now.getTime() + HOLD_MINUTES * 60_000).toISOString(),
+            ...(byTransfer && { paymentProvider: "transfer" as const }),
+            holdExpiresAt: byTransfer
+              ? transferDeadline(checkIn, now)
+              : new Date(now.getTime() + HOLD_MINUTES * 60_000).toISOString(),
           }),
     };
     return insertBooking(booking, client);
   });
 }
 
-/** Réservation qu'on peut encore payer : en attente, et dates toujours retenues. */
+/** Réservation qu'on peut encore payer en ligne : en attente, et dates toujours retenues. */
 export async function getPayableBooking(id: string) {
   const booking = await getBooking(id);
-  if (!booking || booking.status !== "pending" || booking.paymentStatus !== "pending") return null;
+  if (!booking || booking.status !== "pending" || booking.paymentStatus !== "pending" || booking.paymentProvider === "transfer") return null;
   return (booking.holdExpiresAt ?? "") > new Date().toISOString() ? booking : null;
 }
 
@@ -178,10 +190,11 @@ export async function releaseHold(id: string) {
 export type AdminAction = "confirm" | "cancel" | "depositPaid" | "refunded" | "balancePaid" | "balanceUnpaid" | "note";
 
 export async function adminUpdateBooking(id: string, action: AdminAction, note?: string) {
-  return locked(async (client) => {
+  const { booking, justConfirmed } = await locked(async (client) => {
     const booking = await getBooking(id, client);
     if (!booking) throw new BookingError("notFound");
-    if (action === "confirm") {
+    const confirms = booking.status !== "confirmed" && (action === "confirm" || action === "depositPaid");
+    if (confirms) {
       const data = await occupancy(client);
       const others = { ...data, bookings: data.bookings.filter((b) => b.id !== id) };
       if (!isAvailable(booking.listingId, booking.checkIn, booking.checkOut, others)) throw new BookingError("unavailable");
@@ -189,12 +202,19 @@ export async function adminUpdateBooking(id: string, action: AdminAction, note?:
     const patch: Record<AdminAction, Partial<Booking>> = {
       confirm: { status: "confirmed", needsReview: false },
       cancel: { status: "cancelled", needsReview: false },
-      depositPaid: { paymentStatus: "paid", paymentProvider: "manual" },
+      depositPaid: {
+        status: "confirmed",
+        paymentStatus: "paid",
+        paymentProvider: booking.paymentProvider === "transfer" ? "transfer" : "manual",
+      },
       refunded: { paymentStatus: "refunded", needsReview: false },
       balancePaid: { balancePaid: true },
       balanceUnpaid: { balancePaid: false },
       note: { adminNote: note ?? "" },
     };
-    return updateBooking(id, patch[action], client);
+    const updated = await updateBooking(id, patch[action], client);
+    return { booking: updated, justConfirmed: confirms && action === "depositPaid" };
   });
+  if (booking && justConfirmed && booking.customerEmail) await sendCustomerConfirmationEmail(booking);
+  return booking;
 }

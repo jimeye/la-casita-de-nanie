@@ -21,5 +21,6 @@ export async function availableMethods() {
     stripe: ready && configured.stripe && settings.stripeEnabled,
     paypal: ready && configured.paypal && settings.paypalEnabled,
     revolut: ready && configured.revolut && settings.revolutEnabled,
+    transfer: ready && Boolean(settings.bank),
   };
 }

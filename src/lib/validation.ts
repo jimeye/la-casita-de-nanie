@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { formatIban, isValidIban } from "./iban";
 
 export const createBookingSchema = z.object({
   listingId: z.string().min(1),
@@ -10,6 +11,7 @@ export const createBookingSchema = z.object({
   customerPhone: z.string().trim().min(5).max(40),
   message: z.string().trim().max(2000).optional(),
   locale: z.enum(["fr", "en", "es"]),
+  provider: z.enum(["stripe", "paypal", "revolut", "transfer"]),
   website: z.string().optional(), // piège à robots
 });
 
@@ -104,6 +106,13 @@ export const villaSchema = z.object({
 });
 
 export const settingsSchema = z.object({
+  bank: z
+    .object({
+      holder: z.string().trim().min(2, "Indiquez le titulaire du compte").max(70),
+      iban: z.string().refine(isValidIban, "Cet IBAN est incorrect, vérifiez-le").transform(formatIban),
+      bic: z.union([z.literal(""), z.string().trim().toUpperCase().regex(/^[A-Z0-9]{8}([A-Z0-9]{3})?$/, "Ce BIC est incorrect")]).optional(),
+    })
+    .optional(),
   stripeEnabled: z.boolean(),
   paypalEnabled: z.boolean(),
   revolutEnabled: z.boolean(),

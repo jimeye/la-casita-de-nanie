@@ -62,6 +62,22 @@ describe.skipIf(!usable)("réservations (Postgres)", () => {
     await expect(createBooking(input({ checkIn: "2031-08-01", checkOut: "2031-08-03" }))).rejects.toMatchObject({ code: "tooMany" });
   });
 
+  test("virement : dates retenues 5 jours, confirmées à réception, jamais payables en ligne", async () => {
+    const b = await createBooking(input(), undefined, true);
+    const days = (Date.parse(b.holdExpiresAt!) - Date.now()) / 864e5;
+    expect(days).toBeGreaterThan(4.9);
+    expect(days).toBeLessThanOrEqual(5);
+    expect(await getPayableBooking(b.id)).toBeNull();
+    expect(await adminUpdateBooking(b.id, "depositPaid")).toMatchObject({ status: "confirmed", paymentStatus: "paid", paymentProvider: "transfer" });
+  });
+
+  test("virement tardif sur des dates reprises : refusé", async () => {
+    const b = await createBooking(input(), undefined, true);
+    await expire(b.id);
+    await createBooking(input({ customerEmail: "autre@example.com" }), { depositPaid: true });
+    await expect(adminUpdateBooking(b.id, "depositPaid")).rejects.toMatchObject({ code: "unavailable" });
+  });
+
   test("saisie admin : confirmée d'emblée, sans double réservation", async () => {
     const b = await createBooking(input(), { depositPaid: false });
     expect(await getBooking(b.id)).toMatchObject({ status: "confirmed", paymentStatus: "pending", source: "admin" });

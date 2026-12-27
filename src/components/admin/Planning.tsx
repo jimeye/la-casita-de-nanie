@@ -107,7 +107,7 @@ export default function Planning({
           ))}
         </div>
       </div>
-      <p className="mt-3 text-sm text-stone">Noir : confirmée. Pointillés : paiement en cours. Beige : dates bloquées.</p>
+      <p className="mt-3 text-sm text-stone">Noir : confirmée. Pointillés : paiement attendu. Beige : dates bloquées.</p>
     </div>
   );
 }

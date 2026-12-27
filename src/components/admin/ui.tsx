@@ -175,6 +175,10 @@ export function bookingState(b: Booking): { label: string; className: string } {
     return b.paymentStatus === "paid"
       ? { label: "Confirmée", className: "bg-black text-white" }
       : { label: "Confirmée, acompte à recevoir", className: "border border-black" };
+  if (b.paymentProvider === "transfer")
+    return holdsDates(b)
+      ? { label: "Virement attendu", className: "bg-sand-dark" }
+      : { label: "Virement non reçu, dates libérées", className: "border border-error text-error" };
   return holdsDates(b)
     ? { label: "Paiement en cours", className: "bg-sand-dark" }
     : { label: "Abandonnée", className: "border border-ink/45" };

@@ -13,19 +13,19 @@ export function legalSections(locale: Locale, villa: VillaData): TextSection[] {
       { title: "Éditeur du site", lines: [`${villa.name}, ${villa.address}`, t("nom ou raison sociale de l’éditeur"), t("adresse postale complète"), t("numéro fiscal (NIF/CIF)"), `Email : ${villa.contactEmail}`, `Téléphone : ${phone ?? t("numéro de téléphone")}`] },
       { title: "Location touristique", lines: [t("numéro d’enregistrement ou de licence touristique")] },
       { title: "Hébergement", lines: [HOST] },
-      { title: "Conditions de réservation", lines: ["Les réservations effectuées sur ce site sont soumises au paiement en ligne d’un acompte de 30 % du total du séjour. Le solde est réglé directement sur place.", t("conditions d’annulation")] },
+      { title: "Conditions de réservation", lines: ["Les réservations effectuées sur ce site sont soumises au paiement d’un acompte de 30 % du total du séjour. Le solde est réglé directement sur place.", t("conditions d’annulation")] },
     ],
     en: [
       { title: "Website publisher", lines: [`${villa.name}, ${villa.address}`, t("publisher’s name or company name"), t("full postal address"), t("tax number (NIF/CIF)"), `Email: ${villa.contactEmail}`, `Phone: ${phone ?? t("phone number")}`] },
       { title: "Holiday rental", lines: [t("tourist registration or licence number")] },
       { title: "Hosting", lines: [HOST] },
-      { title: "Booking terms", lines: ["Bookings made on this website require an online deposit of 30% of the stay total. The balance is paid directly on arrival.", t("cancellation terms")] },
+      { title: "Booking terms", lines: ["Bookings made on this website require a deposit of 30% of the stay total. The balance is paid directly on arrival.", t("cancellation terms")] },
     ],
     es: [
       { title: "Titular del sitio", lines: [`${villa.name}, ${villa.address}`, t("nombre o razón social del titular"), t("dirección postal completa"), t("NIF/CIF"), `Correo: ${villa.contactEmail}`, `Teléfono: ${phone ?? t("número de teléfono")}`] },
       { title: "Alquiler turístico", lines: [t("número de registro o licencia turística")] },
       { title: "Alojamiento web", lines: [HOST] },
-      { title: "Condiciones de reserva", lines: ["Las reservas realizadas en este sitio requieren el pago en línea de un depósito del 30 % del total de la estancia. El saldo se paga directamente en el destino.", t("condiciones de cancelación")] },
+      { title: "Condiciones de reserva", lines: ["Las reservas realizadas en este sitio requieren el pago de un depósito del 30 % del total de la estancia. El saldo se paga directamente en el destino.", t("condiciones de cancelación")] },
     ],
   }[locale];
 }

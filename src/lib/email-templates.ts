@@ -1,4 +1,12 @@
-import type { Booking } from "./data-types";
+import type { BankAccount, Booking } from "./data-types";
+
+export const bookingRef = (b: Booking) => b.id.slice(0, 8).toUpperCase();
+
+const transferText = {
+  fr: { subject: "Votre réservation : virement de l’acompte", intro: "Vos dates sont retenues. Pour confirmer, virez l’acompte en indiquant bien la référence.", amount: "Acompte à virer (30 %)", before: "À recevoir avant le", holder: "Titulaire", ref: "Référence du virement", outro: "Vous recevrez un email dès que le virement est arrivé. Passé ce délai, les dates sont de nouveau libres." },
+  en: { subject: "Your booking: deposit by bank transfer", intro: "Your dates are held. To confirm, transfer the deposit and include the reference.", amount: "Deposit to transfer (30%)", before: "To be received before", holder: "Account holder", ref: "Transfer reference", outro: "You will receive an email once the transfer has arrived. After this deadline, the dates are released." },
+  es: { subject: "Tu reserva: transferencia del depósito", intro: "Tus fechas están retenidas. Para confirmar, transfiere el depósito indicando la referencia.", amount: "Depósito a transferir (30 %)", before: "A recibir antes del", holder: "Titular", ref: "Referencia de la transferencia", outro: "Recibirás un correo cuando llegue la transferencia. Pasado este plazo, las fechas quedan libres." },
+};
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -44,7 +52,41 @@ export function customerEmail(b: Booking) {
         [t.total, money(b.totalAmount, b.currency, b.locale)],
         [t.deposit, money(b.depositAmount, b.currency, b.locale)],
         [t.balance, money(b.balanceAmount, b.currency, b.locale)],
-        [t.ref, b.id.slice(0, 8).toUpperCase()],
+        [t.ref, bookingRef(b)],
+      ],
+      t.outro
+    ),
+  };
+}
+
+/** Lignes affichées au client pour son virement, dans l'email et sur le site. */
+export function transferRows(b: Booking, bank: BankAccount): [string, string][] {
+  const t = transferText[b.locale];
+  return [
+    [t.amount, money(b.depositAmount, b.currency, b.locale)],
+    [t.holder, bank.holder],
+    ["IBAN", bank.iban],
+    ...(bank.bic ? [["BIC", bank.bic] as [string, string]] : []),
+    [t.ref, bookingRef(b)],
+    [t.before, date(b.holdExpiresAt!.slice(0, 10), b.locale)],
+  ];
+}
+
+export function transferEmail(b: Booking, bank: BankAccount) {
+  const t = transferText[b.locale];
+  const s = text[b.locale];
+  return {
+    subject: `${t.subject} - La Casita de Nanie`,
+    html: layout(
+      `${s.hello}, ${esc(b.customerName)}`,
+      t.intro,
+      [
+        ...transferRows(b, bank),
+        [s.stay, b.listingName],
+        [s.arrival, date(b.checkIn, b.locale)],
+        [s.departure, date(b.checkOut, b.locale)],
+        [s.total, money(b.totalAmount, b.currency, b.locale)],
+        [s.balance, money(b.balanceAmount, b.currency, b.locale)],
       ],
       t.outro
     ),
@@ -52,15 +94,18 @@ export function customerEmail(b: Booking) {
 }
 
 export function adminEmail(b: Booking) {
+  const waiting = b.paymentProvider === "transfer" && b.paymentStatus === "pending";
   return {
     subject: b.needsReview
       ? `À VÉRIFIER : acompte reçu, dates plus libres - ${b.customerName}`
-      : `Nouvelle réservation - ${b.listingName}, ${b.checkIn}`,
+      : `${waiting ? "Virement attendu" : "Nouvelle réservation"} - ${b.listingName}, ${b.checkIn}`,
     html: layout(
-      b.needsReview ? "Paiement à vérifier" : "Nouvelle réservation",
+      b.needsReview ? "Paiement à vérifier" : waiting ? "Réservation en attente du virement" : "Nouvelle réservation",
       b.needsReview
         ? "Ce client a payé son acompte alors que les dates n’étaient plus libres. Proposez-lui d’autres dates ou remboursez-le depuis votre compte de paiement."
-        : "L’acompte est encaissé et les dates sont bloquées.",
+        : waiting
+          ? "Quand le virement arrive sur votre compte, ouvrez cette réservation dans l’admin et cliquez sur « Acompte reçu » : le client reçoit alors sa confirmation."
+          : "L’acompte est encaissé et les dates sont bloquées.",
       [
         ["Séjour", b.listingName],
         ["Client", b.customerName],
@@ -70,7 +115,8 @@ export function adminEmail(b: Booking) {
         ["Départ", date(b.checkOut, "fr")],
         ["Voyageurs", String(b.guests)],
         ["Total", money(b.totalAmount, b.currency, "fr")],
-        ["Acompte", `${money(b.depositAmount, b.currency, "fr")} (${b.paymentProvider})`],
+        ["Acompte", `${money(b.depositAmount, b.currency, "fr")} ${waiting ? "à recevoir par virement" : `(${b.paymentProvider})`}`],
+        ["Référence", bookingRef(b)],
         ["Solde sur place", money(b.balanceAmount, b.currency, "fr")],
         ["Message", b.message || "-"],
       ]

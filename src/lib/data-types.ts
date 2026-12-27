@@ -55,7 +55,7 @@ export type BlockedRange = {
 };
 
 export type BookingStatus = "pending" | "confirmed" | "cancelled";
-export type PaymentProvider = "stripe" | "paypal" | "revolut" | "manual";
+export type PaymentProvider = "stripe" | "paypal" | "revolut" | "transfer" | "manual";
 export type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
 
 export type Booking = {
@@ -89,7 +89,11 @@ export type Booking = {
   createdAt: string;
 };
 
+/** Compte sur lequel les clients virent l'acompte. */
+export type BankAccount = { holder: string; iban: string; bic?: string };
+
 export type SiteSettings = {
+  bank?: BankAccount; // absent = virement non proposé
   stripeEnabled: boolean;
   paypalEnabled: boolean;
   revolutEnabled: boolean;
