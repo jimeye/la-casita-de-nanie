@@ -6,6 +6,8 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import LangSync from "@/components/LangSync";
 import Effects from "@/components/Effects";
+import WhatsAppPopup from "@/components/WhatsAppPopup";
+import { realPhone } from "@/lib/todo";
 import Loader from "@/components/Loader";
 
 export function generateStaticParams() {
@@ -50,6 +52,7 @@ export default async function LocaleLayout({
         villa={contact}
         listings={[...listings].sort((a, b) => a.order - b.order)}
       />
+      {realPhone(contactPhone) && <WhatsAppPopup phone={contactPhone} t={dict.chat} />}
       <Effects />
     </>
   );

@@ -62,7 +62,7 @@ export default function Footer({
         </div>
       </div>
 
-      <div className="flex flex-col items-center justify-between gap-4 text-sm md:flex-row">
+      <div className="flex flex-col items-center justify-between gap-4 pb-16 text-sm md:flex-row">
         <p>© {new Date().getFullYear()} La Casita de Nanie. {dict.footer.rights}.</p>
         <a
           href="https://jjf-studio.agency"

@@ -155,6 +155,15 @@ export const dictionaries = {
       open: "Agrandir la photo",
       dialog: "Photo agrandie",
     },
+    chat: {
+      open: "Parler à Nanie",
+      close: "Fermer",
+      title: "Bonjour !",
+      intro: "Une question sur la maison ou vos dates ? Écrivez directement à Nanie sur WhatsApp.",
+      message: "Votre message",
+      hello: "Bonjour Nanie, j’ai une question sur la casita.",
+      send: "Envoyer sur WhatsApp",
+    },
     contact: {
       intro: "Une question sur la maison, une chambre ou vos dates ? Écrivez-nous.",
       name: "Nom complet",
@@ -359,6 +368,15 @@ export const dictionaries = {
       open: "Enlarge photo",
       dialog: "Enlarged photo",
     },
+    chat: {
+      open: "Talk to Nanie",
+      close: "Close",
+      title: "Hello!",
+      intro: "A question about the house or your dates? Write directly to Nanie on WhatsApp.",
+      message: "Your message",
+      hello: "Hello Nanie, I have a question about the casita.",
+      send: "Send on WhatsApp",
+    },
     contact: {
       intro: "A question about the house, a room or your dates? Write to us.",
       name: "Full name",
@@ -562,6 +580,15 @@ export const dictionaries = {
       next: "Foto siguiente",
       open: "Ampliar la foto",
       dialog: "Foto ampliada",
+    },
+    chat: {
+      open: "Hablar con Nanie",
+      close: "Cerrar",
+      title: "¡Hola!",
+      intro: "¿Una pregunta sobre la casa o tus fechas? Escribe directamente a Nanie por WhatsApp.",
+      message: "Tu mensaje",
+      hello: "Hola Nanie, tengo una pregunta sobre la casita.",
+      send: "Enviar por WhatsApp",
     },
     contact: {
       intro: "¿Una pregunta sobre la casa, una habitación o tus fechas? Escríbenos.",
