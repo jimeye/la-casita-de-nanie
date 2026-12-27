@@ -17,7 +17,6 @@
     "bedrooms": 1,
     "pricePerNight": 150,
     "cleaningFee": 20,
-    "depositPercent": 30,
     "minNights": 1
   },
   {
@@ -38,7 +37,6 @@
     "bedrooms": 1,
     "pricePerNight": 150,
     "cleaningFee": 20,
-    "depositPercent": 30,
     "minNights": 1
   },
   {
@@ -59,7 +57,6 @@
     "bedrooms": 1,
     "pricePerNight": 150,
     "cleaningFee": 20,
-    "depositPercent": 30,
     "minNights": 1
   },
   {
@@ -80,7 +77,6 @@
     "bedrooms": 1,
     "pricePerNight": 200,
     "cleaningFee": 25,
-    "depositPercent": 30,
     "minNights": 1
   },
   {
@@ -101,7 +97,6 @@
     "bedrooms": 4,
     "pricePerNight": 700,
     "cleaningFee": 90,
-    "depositPercent": 30,
     "minNights": 3
   }
 ]

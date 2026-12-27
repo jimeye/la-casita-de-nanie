@@ -35,7 +35,6 @@ export type Listing = {
   bedrooms: number;
   pricePerNight: number;
   cleaningFee: number;
-  depositPercent: number;
   minNights: number;
 };
 
@@ -56,7 +55,7 @@ export type BlockedRange = {
 };
 
 export type BookingStatus = "pending" | "confirmed" | "cancelled";
-export type PaymentProvider = "stripe" | "paypal" | "revolut";
+export type PaymentProvider = "stripe" | "paypal" | "revolut" | "manual";
 export type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
 
 export type Booking = {
@@ -69,8 +68,9 @@ export type Booking = {
   nights: number;
   pricePerNight: number;
   cleaningFee: number;
-  subtotal: number;
   depositAmount: number;
+  balanceAmount: number; // solde à régler sur place
+  balancePaid: boolean;
   totalAmount: number;
   currency: string;
   customerName: string;
@@ -81,6 +81,11 @@ export type Booking = {
   paymentProvider?: PaymentProvider;
   paymentStatus: PaymentStatus;
   paymentReference?: string;
+  locale: "fr" | "en" | "es";
+  source: "online" | "admin";
+  holdExpiresAt?: string; // dates retenues pendant le paiement
+  needsReview?: boolean; // payée alors que les dates n'étaient plus libres
+  adminNote?: string;
   createdAt: string;
 };
 

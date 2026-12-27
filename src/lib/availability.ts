@@ -1,95 +1,56 @@
-import "server-only";
-import { getBookings, getBlockedRanges, getListings } from "./data";
-import { addDays, toISODate } from "./date-utils";
+import type { BlockedRange, Booking, Listing } from "./data-types";
+import { addDays, hasBlockedNightBetween, toISODate, type DateRange } from "./date-utils";
 
-export const WHOLE_HOUSE_ID = "whole-house";
+export type Occupancy = {
+  bookings: Pick<Booking, "id" | "listingId" | "checkIn" | "checkOut" | "status" | "holdExpiresAt">[];
+  blocked: BlockedRange[];
+  listings: Pick<Listing, "id" | "type">[];
+};
 
-export type DateRange = { start: string; end: string };
+const nextDay = (d: string) => toISODate(addDays(new Date(`${d}T00:00:00Z`), 1));
 
-function toDate(d: string) {
-  return new Date(d + "T00:00:00Z");
-}
-
-function nextDay(d: string) {
-  return toISODate(addDays(new Date(d + "T00:00:00Z"), 1));
-}
-
-export function rangesOverlap(aStart: string, aEnd: string, bStart: string, bEnd: string) {
-  // Check-out day can equal another booking's check-in day (turnover day).
-  return toDate(aStart) < toDate(bEnd) && toDate(bStart) < toDate(aEnd);
+/** Une réservation confirmée occupe ses dates ; une réservation en attente, seulement le temps du paiement. */
+export function holdsDates(b: Pick<Booking, "status" | "holdExpiresAt">, now = new Date()) {
+  if (b.status === "confirmed") return true;
+  return b.status === "pending" && Boolean(b.holdExpiresAt && b.holdExpiresAt > now.toISOString());
 }
 
 /**
- * Règles de disponibilité :
- * - Une réservation "maison entière" bloque toutes les chambres, et réciproquement toute
- *   chambre déjà réservée bloque l'option maison entière (le propriétaire ne peut pas
- *   quitter les lieux si un voyageur occupe déjà une chambre).
- * - Entre chambres : le propriétaire doit toujours garder au moins une chambre libre pour
- *   dormir. Si toutes les AUTRES chambres sont déjà occupées une nuit donnée, la chambre
- *   restante n'est plus proposée à la réservation pour cette nuit-là.
+ * Règles :
+ * - la maison entière est bloquée par toute réservation ou tout blocage, et bloque toutes les chambres ;
+ * - entre chambres, il reste toujours au moins une chambre libre pour la propriétaire : quand toutes
+ *   les AUTRES chambres sont occupées une nuit, la dernière n'est plus proposée cette nuit-là.
  */
-export async function getUnavailableRangesForListing(listingId: string): Promise<DateRange[]> {
-  const [bookings, blocked, listings] = await Promise.all([getBookings(), getBlockedRanges(), getListings()]);
-
-  const isWholeHouse = listingId === WHOLE_HOUSE_ID;
-
-  if (isWholeHouse) {
-    // Toute réservation ou blocage manuel, quelle que soit la chambre, bloque la maison entière.
-    const relevantBookings = bookings.filter((b) => b.status !== "cancelled");
-    return [
-      ...relevantBookings.map((b) => ({ start: b.checkIn, end: b.checkOut })),
-      ...blocked.map((r) => ({ start: r.start, end: r.end })),
-    ];
-  }
-
-  const ownBookings = bookings.filter(
-    (b) => b.status !== "cancelled" && (b.listingId === listingId || b.listingId === WHOLE_HOUSE_ID)
-  );
-  const ownBlocked = blocked.filter((r) => !r.listingId || r.listingId === listingId);
-
-  const directRanges: DateRange[] = [
-    ...ownBookings.map((b) => ({ start: b.checkIn, end: b.checkOut })),
-    ...ownBlocked.map((r) => ({ start: r.start, end: r.end })),
+export function unavailableRanges(listingId: string, data: Occupancy, now = new Date()): DateRange[] {
+  const isWhole = (id: string) => data.listings.find((l) => l.id === id)?.type === "whole-house";
+  const stays = [
+    ...data.bookings
+      .filter((b) => holdsDates(b, now))
+      .map((b) => ({ listingId: isWhole(b.listingId) ? undefined : b.listingId, start: b.checkIn, end: b.checkOut })),
+    ...data.blocked.map((r) => ({ listingId: r.listingId, start: r.start, end: r.end })),
   ];
+  const toRange = ({ start, end }: DateRange) => ({ start, end });
 
-  const otherRoomIds = listings
-    .filter((l) => l.type === "room" && l.id !== listingId)
-    .map((l) => l.id);
+  if (isWhole(listingId)) return stays.map(toRange);
 
-  if (otherRoomIds.length === 0) {
-    return directRanges;
-  }
+  const direct = stays.filter((s) => !s.listingId || s.listingId === listingId).map(toRange);
+  const others = new Set(data.listings.filter((l) => l.type === "room" && l.id !== listingId).map((l) => l.id));
+  if (others.size === 0) return direct;
 
-  // Compte, nuit par nuit, combien des AUTRES chambres sont occupées (réservées ou bloquées).
-  const occupiedRoomsByNight = new Map<string, Set<string>>();
-  function markOccupied(roomId: string, start: string, end: string) {
-    let night = start;
-    while (night < end) {
-      if (!occupiedRoomsByNight.has(night)) occupiedRoomsByNight.set(night, new Set());
-      occupiedRoomsByNight.get(night)!.add(roomId);
-      night = nextDay(night);
+  const byNight = new Map<string, Set<string>>();
+  for (const s of stays) {
+    if (!s.listingId || !others.has(s.listingId)) continue;
+    for (let night = s.start; night < s.end; night = nextDay(night)) {
+      byNight.set(night, (byNight.get(night) ?? new Set()).add(s.listingId));
     }
   }
+  const lastRoom = [...byNight]
+    .filter(([, rooms]) => rooms.size >= others.size)
+    .map(([night]) => ({ start: night, end: nextDay(night) }));
 
-  for (const b of bookings) {
-    if (b.status === "cancelled") continue;
-    if (otherRoomIds.includes(b.listingId)) markOccupied(b.listingId, b.checkIn, b.checkOut);
-  }
-  for (const r of blocked) {
-    if (r.listingId && otherRoomIds.includes(r.listingId)) markOccupied(r.listingId, r.start, r.end);
-  }
-
-  const derivedRanges: DateRange[] = [];
-  for (const [night, occupiedRooms] of occupiedRoomsByNight) {
-    if (occupiedRooms.size >= otherRoomIds.length) {
-      derivedRanges.push({ start: night, end: nextDay(night) });
-    }
-  }
-
-  return [...directRanges, ...derivedRanges];
+  return [...direct, ...lastRoom];
 }
 
-export async function isListingRangeAvailable(listingId: string, checkIn: string, checkOut: string) {
-  const unavailable = await getUnavailableRangesForListing(listingId);
-  return !unavailable.some((r) => rangesOverlap(checkIn, checkOut, r.start, r.end));
+export function isAvailable(listingId: string, checkIn: string, checkOut: string, data: Occupancy, now = new Date()) {
+  return !hasBlockedNightBetween(checkIn, checkOut, unavailableRanges(listingId, data, now));
 }

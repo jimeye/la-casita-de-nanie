@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash, timingSafeEqual } from "crypto";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 
@@ -16,13 +17,19 @@ function getAdminToken(): string | null {
   return token && token.length >= MIN_LENGTH ? token : null;
 }
 
+/** Comparaison à durée constante. */
+function sameText(a: string, b: string) {
+  const hash = (s: string) => createHash("sha256").update(s).digest();
+  return timingSafeEqual(hash(a), hash(b));
+}
+
 export function isAdminConfigured() {
   return getAdminToken() !== null;
 }
 
 export async function createSession(token: string) {
   const adminToken = getAdminToken();
-  if (!adminToken || token !== adminToken) {
+  if (!adminToken || !sameText(token, adminToken)) {
     return false;
   }
 
@@ -71,11 +78,4 @@ export async function verifySession(): Promise<boolean> {
 export async function deleteSession() {
   const cookieStore = await cookies();
   cookieStore.delete(COOKIE_NAME);
-}
-
-export async function requireAuth() {
-  const isAuthenticated = await verifySession();
-  if (!isAuthenticated) {
-    throw new Error("Unauthorized");
-  }
 }

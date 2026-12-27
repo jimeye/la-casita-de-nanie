@@ -41,3 +41,9 @@ export function nightsBetween(checkIn: string, checkOut: string) {
   const end = new Date(checkOut + "T00:00:00Z").getTime();
   return Math.round((end - start) / (1000 * 60 * 60 * 24));
 }
+
+/** Refuse les dates bien formées mais inexistantes (31 février…). */
+export function isRealDate(iso: string) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && toISODate(d) === iso;
+}

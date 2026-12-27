@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { verifyStripeWebhookSignature } from "@/lib/payments/stripe";
-import { markBookingPaid } from "@/lib/booking-confirm";
+import { stripePayment, verifyStripeWebhookSignature } from "@/lib/payments/stripe";
+import { markBookingPaid } from "@/lib/bookings";
 import type Stripe from "stripe";
 
 export async function POST(req: Request) {
@@ -20,11 +20,8 @@ export async function POST(req: Request) {
   }
 
   if (event.type === "checkout.session.completed") {
-    const session = event.data.object as Stripe.Checkout.Session;
-    const bookingId = session.metadata?.bookingId || session.client_reference_id;
-    if (bookingId) {
-      await markBookingPaid(bookingId, "stripe", session.id);
-    }
+    const paid = stripePayment(event.data.object);
+    if (paid) await markBookingPaid(paid.bookingId, paid.payment);
   }
 
   return NextResponse.json({ ok: true });

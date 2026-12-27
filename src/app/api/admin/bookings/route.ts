@@ -1,36 +1,24 @@
-import { NextResponse } from "next/server";
-import { requireAuth } from "@/lib/auth";
-import { getBookings, updateBooking } from "@/lib/data";
+import { adminRoute } from "@/lib/admin-route";
+import { adminUpdateBooking, createBooking } from "@/lib/bookings";
+import { getBookings, getListings } from "@/lib/data";
+import type { Booking } from "@/lib/data-types";
+import { adminBookingActionSchema, adminBookingSchema } from "@/lib/validation";
 
-export async function GET() {
-  try {
-    await requireAuth();
-  } catch {
-    return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
-  }
-  const bookings = await getBookings();
-  return NextResponse.json(bookings.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+/** Le nom enregistré est dans la langue du client : l'admin affiche toujours le nom français. */
+async function inFrench(bookings: Booking[]) {
+  const names = new Map((await getListings()).map((l) => [l.id, l.name.fr]));
+  return bookings.map((b) => ({ ...b, listingName: names.get(b.listingId) ?? b.listingName }));
 }
 
-export async function PATCH(req: Request) {
-  try {
-    await requireAuth();
-  } catch {
-    return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
-  }
-  try {
-    const body = await req.json();
-    const { id, ...patch } = body;
-    if (!id) {
-      return NextResponse.json({ ok: false, error: "id requis" }, { status: 400 });
-    }
-    const booking = await updateBooking(id, patch);
-    if (!booking) {
-      return NextResponse.json({ ok: false, error: "Réservation introuvable" }, { status: 404 });
-    }
-    return NextResponse.json({ ok: true, booking });
-  } catch (error) {
-    console.error("Update booking error:", error);
-    return NextResponse.json({ ok: false, error: "Erreur serveur" }, { status: 500 });
-  }
-}
+export const GET = adminRoute(async () => inFrench(await getBookings()));
+
+export const POST = adminRoute(async (req) => {
+  const { depositPaid, adminNote, ...booking } = adminBookingSchema.parse(await req.json());
+  return createBooking(booking, { depositPaid, adminNote });
+});
+
+export const PATCH = adminRoute(async (req) => {
+  const { id, action, note } = adminBookingActionSchema.parse(await req.json());
+  const updated = await adminUpdateBooking(id, action, note);
+  return updated && (await inFrench([updated]))[0];
+});

@@ -1,30 +1,32 @@
 import { NextResponse } from "next/server";
-import { capturePaypalOrder } from "@/lib/payments/paypal";
-import { markBookingPaid } from "@/lib/booking-confirm";
-import { getSiteUrl } from "@/lib/site-url";
+import { getPayableBooking, markBookingPaid } from "@/lib/bookings";
+import { getBooking } from "@/lib/data";
 import { isLocale } from "@/lib/i18n/locales";
+import { capturePaypalOrder } from "@/lib/payments/paypal";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const orderId = url.searchParams.get("token");
-  const bookingId = url.searchParams.get("booking");
-  const localeParam = url.searchParams.get("locale") || "fr";
+  const bookingId = url.searchParams.get("booking") ?? "";
+  const localeParam = url.searchParams.get("locale") ?? "";
   const locale = isLocale(localeParam) ? localeParam : "fr";
-  const siteUrl = getSiteUrl();
-
-  if (!orderId || !bookingId) {
-    return NextResponse.redirect(`${siteUrl}/${locale}/booking/cancel`);
-  }
+  const go = (page: "success" | "cancel") =>
+    NextResponse.redirect(`${url.origin}/${locale}/booking/${page}?booking=${encodeURIComponent(bookingId)}`);
 
   try {
-    const capture = await capturePaypalOrder(orderId);
-    if (capture.status === "COMPLETED") {
-      await markBookingPaid(bookingId, "paypal", orderId);
-      return NextResponse.redirect(`${siteUrl}/${locale}/booking/success?booking=${bookingId}`);
-    }
-    return NextResponse.redirect(`${siteUrl}/${locale}/booking/cancel?booking=${bookingId}`);
+    // Page rechargée après un paiement réussi
+    if ((await getBooking(bookingId))?.paymentStatus === "paid") return go("success");
+
+    // Rien n'est encaissé si les dates ne sont plus retenues ou si la commande est celle d'un autre séjour
+    const booking = await getPayableBooking(bookingId);
+    if (!booking || !orderId || booking.paymentReference !== orderId) return go("cancel");
+
+    const captured = await capturePaypalOrder(orderId);
+    if (captured?.bookingId !== bookingId) return go("cancel");
+    await markBookingPaid(bookingId, captured.payment);
+    return go("success");
   } catch (error) {
-    console.error("PayPal capture error:", error);
-    return NextResponse.redirect(`${siteUrl}/${locale}/booking/cancel?booking=${bookingId}`);
+    console.error("[paypal]", error);
+    return go("cancel");
   }
 }

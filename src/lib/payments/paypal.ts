@@ -1,5 +1,6 @@
 import "server-only";
 import type { Booking } from "../data-types";
+import type { Payment } from "../bookings";
 
 const PAYPAL_BASE =
   process.env.PAYPAL_MODE === "live"
@@ -29,7 +30,7 @@ async function getAccessToken() {
   return data.access_token;
 }
 
-export async function createPaypalOrder(booking: Booking, siteUrl: string, locale: string) {
+export async function createPaypalOrder(booking: Booking, siteUrl: string) {
   const accessToken = await getAccessToken();
   const res = await fetch(`${PAYPAL_BASE}/v2/checkout/orders`, {
     method: "POST",
@@ -52,8 +53,8 @@ export async function createPaypalOrder(booking: Booking, siteUrl: string, local
       application_context: {
         brand_name: "La Casita de Nanie",
         user_action: "PAY_NOW",
-        return_url: `${siteUrl}/api/payments/paypal/return?booking=${booking.id}&locale=${locale}`,
-        cancel_url: `${siteUrl}/${locale}/booking/cancel?booking=${booking.id}`,
+        return_url: `${siteUrl}/api/payments/paypal/return?booking=${booking.id}&locale=${booking.locale}`,
+        cancel_url: `${siteUrl}/${booking.locale}/booking/cancel?booking=${booking.id}`,
       },
     }),
     cache: "no-store",
@@ -64,7 +65,7 @@ export async function createPaypalOrder(booking: Booking, siteUrl: string, local
   return { orderId: data.id, approveUrl: approveLink };
 }
 
-export async function capturePaypalOrder(orderId: string) {
+export async function capturePaypalOrder(orderId: string): Promise<{ bookingId: string; payment: Payment } | null> {
   const accessToken = await getAccessToken();
   const res = await fetch(`${PAYPAL_BASE}/v2/checkout/orders/${orderId}/capture`, {
     method: "POST",
@@ -75,5 +76,23 @@ export async function capturePaypalOrder(orderId: string) {
     cache: "no-store",
   });
   if (!res.ok) throw new Error(`PayPal capture failed: ${res.status} ${await res.text()}`);
-  return res.json() as Promise<{ status: string; id: string }>;
+  const order = (await res.json()) as {
+    status: string;
+    purchase_units: {
+      reference_id: string;
+      payments?: { captures?: { status: string; amount: { value: string; currency_code: string } }[] };
+    }[];
+  };
+  const unit = order.purchase_units[0];
+  const capture = unit?.payments?.captures?.[0];
+  if (order.status !== "COMPLETED" || capture?.status !== "COMPLETED") return null;
+  return {
+    bookingId: unit.reference_id,
+    payment: {
+      provider: "paypal",
+      reference: orderId,
+      amountCents: Math.round(Number(capture.amount.value) * 100),
+      currency: capture.amount.currency_code,
+    },
+  };
 }
