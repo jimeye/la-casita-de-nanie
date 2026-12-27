@@ -51,7 +51,7 @@ Voir `.env.example`. Les principales :
 | --- | --- |
 | `ADMIN_TOKEN` | Mot de passe du backoffice admin (12 caractères minimum ; sans lui, l'admin reste fermé) |
 | `NEXT_PUBLIC_SITE_URL` | URL publique du site (pour les redirections de paiement) |
-| `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `ADMIN_EMAIL` | Envoi des emails de confirmation |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `ADMIN_EMAIL` | Envoi des emails de confirmation. `ADMIN_EMAIL` accepte plusieurs adresses séparées par des virgules ; les réponses des clients vont à la première |
 | `DATABASE_URL` | Base Postgres (Neon) : réservations, contenu modifié dans l'admin, photos envoyées. Les tables sont créées automatiquement |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Paiement par carte via Stripe Checkout |
 | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_MODE` | Paiement PayPal (`sandbox` ou `live`) |
