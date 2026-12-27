@@ -306,11 +306,11 @@ function ListingBookingForm({
           <div className="grid grid-cols-2 gap-4 mb-6 text-sm">
             <div>
               <p className="mb-1">{dict.booking.checkin}</p>
-              <p className="font-serif text-2xl">{checkIn || "—"}</p>
+              <p className="text-xl font-light">{formatDate(checkIn, locale)}</p>
             </div>
             <div>
               <p className="mb-1">{dict.booking.checkout}</p>
-              <p className="font-serif text-2xl">{checkOut || "—"}</p>
+              <p className="text-xl font-light">{formatDate(checkOut, locale)}</p>
             </div>
           </div>
 
@@ -416,6 +416,11 @@ function ListingBookingForm({
       </div>
     </div>
   );
+}
+
+function formatDate(iso: string | null, locale: Locale) {
+  if (!iso) return "—";
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale, { dateStyle: "medium", timeZone: "UTC" });
 }
 
 function Row({ label, value, bold, accent }: { label: string; value: string; bold?: boolean; accent?: boolean }) {

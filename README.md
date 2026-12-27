@@ -35,7 +35,9 @@ npm run test
 
 ## Structure
 
-- `src/app/[locale]` : pages publiques (accueil, galerie, réservation) en FR/EN/ES
+- `src/app/[locale]` : pages publiques (accueil, séjours, galerie, réservation, contact, mentions légales, confidentialité) en FR/EN/ES
+- `src/app/globals.css` : palette, typographie et animations ; `src/components/Effects.tsx` : défilement doux, arche, curseur
+- `src/lib/todo.ts` : emplacements « [À fournir : …] » affichés tant que le téléphone, les réseaux ou les photos manquent
 - `src/app/admin` : backoffice (protégé par mot de passe `ADMIN_TOKEN`)
 - `src/app/api` : routes API (publiques, paiements, webhooks, admin)
 - `src/lib` : logique métier (données, auth, emails, paiements, i18n)

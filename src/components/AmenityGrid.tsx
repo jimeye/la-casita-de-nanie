@@ -20,7 +20,7 @@ export default function AmenityGrid({ amenities, locale }: { amenities: Localize
       {amenities.map((a) => (
         <li
           key={a.fr}
-          className="flex min-h-48 flex-col items-center justify-center gap-6 bg-sand px-3 text-center md:min-h-72"
+          className="flex min-h-48 flex-col items-center justify-center gap-6 bg-(--bg) px-3 text-center md:min-h-72"
         >
           <svg viewBox="0 0 24 24" className="size-11" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d={icons.find(([re]) => re.test(a.fr))?.[1] ?? fallback} />

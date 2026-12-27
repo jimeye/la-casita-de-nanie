@@ -5,6 +5,7 @@ import { getVilla, getGallery, getListings } from "@/lib/data";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { isLocale } from "@/lib/i18n/locales";
 import { pageMeta } from "@/lib/seo";
+import { todo } from "@/lib/todo";
 import AmenityGrid from "@/components/AmenityGrid";
 import GalleryGrid from "@/components/GalleryGrid";
 import ListingRows from "@/components/ListingRows";
@@ -49,7 +50,7 @@ export default async function HomePage({ params }: Props) {
         <Photo src={cover} alt={villa.name} locale={locale} sizes="100vw" priority label={false} />
       </div>
       {cover === "/images/hero.svg" && (
-        <p className="px-5 pt-4 text-center text-sm">[{dict.todo.photo} : {villa.name}]</p>
+        <p className="px-5 pt-4 text-center text-sm">{todo(locale, `${dict.todo.photo} « ${villa.name} »`)}</p>
       )}
 
       <section className="px-5 pt-24 md:px-10 md:pt-28">

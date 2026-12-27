@@ -98,7 +98,7 @@ export default function Header({
       </header>
 
       <div id="menu" className="menu fixed inset-0 z-50 overflow-y-auto bg-black text-white" data-open={open} inert={!open}>
-        <div className="grid min-h-full gap-10 px-5 pb-10 pt-32 md:grid-cols-[1.4fr_1fr_1fr] md:items-center md:px-10 md:py-0">
+        <div className="grid min-h-full gap-10 px-5 pb-10 pt-32 md:grid-cols-2 md:items-center md:px-10 lg:grid-cols-[1.4fr_1fr_1fr] lg:py-0">
           <nav aria-label={dict.nav.main}>
             <ul>
               {links.map((l) => (
@@ -107,7 +107,7 @@ export default function Header({
                     href={l.href}
                     onClick={close}
                     aria-current={isCurrent(l.href) ? "page" : undefined}
-                    className="inline-block font-serif text-[clamp(3rem,12vh,6rem)] uppercase leading-[1.05] transition-[translate,opacity] duration-500 hover:translate-x-4 aria-[current=page]:italic max-md:text-[3.2rem]"
+                    className="inline-block font-serif text-[clamp(3rem,min(12vh,7vw),6rem)] uppercase leading-[1.05] transition-[translate,opacity] duration-500 hover:translate-x-4 aria-[current=page]:italic max-md:text-[3.2rem]"
                   >
                     {l.label}
                   </Link>
@@ -115,7 +115,7 @@ export default function Header({
               ))}
             </ul>
           </nav>
-          <div className="fade-y hidden h-screen overflow-hidden md:block" aria-hidden="true">
+          <div className="fade-y hidden h-screen overflow-hidden lg:block" aria-hidden="true">
             <div className="marquee-y">
               {[...images, ...images].map((img, i) => (
                 <div key={i} className="pb-6">
@@ -126,7 +126,7 @@ export default function Header({
               ))}
             </div>
           </div>
-          <div className="text-lg md:pl-10">
+          <div className="text-lg lg:pl-10">
             <ContactLines villa={villa} locale={locale} dict={dict} />
             <p className="mt-10 font-serif text-5xl" aria-hidden="true">( ibiza )</p>
             <div className="mt-8 flex flex-col items-start text-base">

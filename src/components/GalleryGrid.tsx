@@ -55,7 +55,7 @@ export default function GalleryGrid({
           <li key={img.id}>
             <button
               type="button"
-              aria-label={`${dict.lightbox.open} : ${img.alt}`}
+              title={dict.lightbox.open}
               onClick={() => {
                 setActive(i);
                 dialog.current?.showModal();
