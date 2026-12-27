@@ -1,138 +1,107 @@
 "use client";
-import { useEffect, useState } from "react";
 import Image from "next/image";
+import { Field, Loading, PageTitle, SaveBar, api, primary, useAction, useLoad } from "@/components/admin/ui";
 import type { GalleryImage, Listing } from "@/lib/data-types";
+import { isPlaceholderImage } from "@/lib/todo";
 
-export default function AdminGalleryPage() {
-  const [images, setImages] = useState<GalleryImage[]>([]);
-  const [listings, setListings] = useState<Listing[]>([]);
-  const [newUrl, setNewUrl] = useState("");
-  const [newAlt, setNewAlt] = useState("");
-  const [newListingId, setNewListingId] = useState("");
-  const [saving, setSaving] = useState(false);
+/** Réduit la photo avant l'envoi : l'hébergement refuse les fichiers de plus de 4,5 Mo. */
+async function shrink(file: File): Promise<Blob> {
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new Error(`« ${file.name} » n’est pas lisible. Utilisez une photo JPG ou PNG.`);
+  });
+  const scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Photo illisible"))), "image/jpeg", 0.88)
+  );
+}
 
-  useEffect(() => {
-    fetch("/api/admin/gallery")
-      .then((r) => r.json())
-      .then(setImages);
-    fetch("/api/admin/listings")
-      .then((r) => r.json())
-      .then(setListings);
-  }, []);
+export default function AdminGallery() {
+  const { data: images, setData, error } = useLoad<GalleryImage[]>("/api/admin/gallery");
+  const listings = useLoad<Listing[]>("/api/admin/listings");
+  const { status, run, busy, clear } = useAction();
+  if (!images || !listings.data) return <Loading error={error ?? listings.error} />;
 
-  async function save(updated: GalleryImage[]) {
-    setSaving(true);
-    await fetch("/api/admin/gallery", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(updated),
-    });
-    setImages(updated);
-    setSaving(false);
-  }
+  const change = (next: GalleryImage[]) => {
+    clear();
+    setData(next.map((img, i) => ({ ...img, order: i + 1 })));
+  };
+  const patch = (id: string, p: Partial<GalleryImage>) => change(images.map((img) => (img.id === id ? { ...img, ...p } : img)));
+  const move = (i: number, to: number) => {
+    const next = [...images];
+    next.splice(to, 0, ...next.splice(i, 1));
+    change(next);
+  };
 
-  function addImage() {
-    if (!newUrl) return;
-    const updated = [
-      ...images,
-      {
-        id: crypto.randomUUID(),
-        url: newUrl,
-        alt: newAlt || "La Casita de Nanie",
-        order: images.length + 1,
-        listingId: newListingId || undefined,
-      },
-    ];
-    setNewUrl("");
-    setNewAlt("");
-    setNewListingId("");
-    save(updated);
-  }
-
-  function removeImage(id: string) {
-    save(images.filter((img) => img.id !== id));
-  }
-
-  function updateListingTag(id: string, listingId: string) {
-    save(images.map((img) => (img.id === id ? { ...img, listingId: listingId || undefined } : img)));
-  }
-
-  function move(index: number, dir: -1 | 1) {
-    const target = index + dir;
-    if (target < 0 || target >= images.length) return;
-    const updated = [...images];
-    [updated[index], updated[target]] = [updated[target], updated[index]];
-    save(updated.map((img, i) => ({ ...img, order: i + 1 })));
+  async function upload(files: FileList) {
+    const added = await run(async () => {
+      const list: GalleryImage[] = [];
+      for (const file of files) {
+        const { url } = await api<{ url: string }>("/api/admin/photos", "POST", await shrink(file));
+        list.push({ id: crypto.randomUUID(), url, alt: "", order: 0 });
+      }
+      return list;
+    }, "Photos ajoutées : décrivez-les, puis enregistrez");
+    if (added) setData([...added, ...images!].map((img, i) => ({ ...img, order: i + 1 })));
   }
 
   return (
     <div>
-      <h1 className="text-2xl font-serif mb-8">Galerie photos</h1>
-
-      <div className="border border-black/10 bg-white p-6 mb-8">
-        <p className="text-xs uppercase tracking-wide text-ink/50 mb-4">Ajouter une photo (URL déjà hébergée)</p>
-        <div className="grid grid-cols-1 md:grid-cols-[2fr_1fr_1fr_auto] gap-3">
+      <PageTitle title="Photos">
+        <label className={`${primary} cursor-pointer focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-black`}>
+          Ajouter des photos
           <input
-            placeholder="https://…"
-            className="border border-black/10 px-3 py-2"
-            value={newUrl}
-            onChange={(e) => setNewUrl(e.target.value)}
+            type="file"
+            accept="image/*"
+            multiple
+            disabled={busy}
+            className="sr-only"
+            onChange={(e) => {
+              if (e.target.files?.length) void upload(e.target.files);
+              e.target.value = "";
+            }}
           />
-          <input
-            placeholder="Description"
-            className="border border-black/10 px-3 py-2"
-            value={newAlt}
-            onChange={(e) => setNewAlt(e.target.value)}
-          />
-          <select
-            className="border border-black/10 px-3 py-2"
-            value={newListingId}
-            onChange={(e) => setNewListingId(e.target.value)}
-          >
-            <option value="">Général (maison)</option>
-            {listings.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name.fr}
-              </option>
-            ))}
-          </select>
-          <button onClick={addImage} className="rounded-full bg-terracotta text-white px-6 py-2 text-sm">
-            Ajouter
-          </button>
-        </div>
-      </div>
+        </label>
+      </PageTitle>
+      <p className="mb-6">La première photo de chaque chambre sert d’image principale. L’ordre ici est celui du site.</p>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <ul className="mb-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
         {images.map((img, i) => (
-          <div key={img.id} className="border border-black/10 bg-white">
-            <div className="relative aspect-[4/3]">
+          <li key={img.id} className="overflow-hidden rounded-photo bg-white">
+            <div className="relative aspect-[4/3] bg-sand-dark">
               <Image src={img.url} alt={img.alt} fill unoptimized className="object-cover" />
+              {isPlaceholderImage(img.url) && (
+                <span className="absolute left-3 top-3 rounded-full bg-black px-3 py-1 text-xs text-white">Illustration à remplacer</span>
+              )}
             </div>
-            <div className="p-2 space-y-2">
-              <select
-                className="w-full border border-black/10 px-2 py-1 text-xs"
-                value={img.listingId || ""}
-                onChange={(e) => updateListingTag(img.id, e.target.value)}
-              >
-                <option value="">Général (maison)</option>
-                {listings.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name.fr}
-                  </option>
-                ))}
-              </select>
-              <div className="flex items-center justify-between text-xs">
-                <div className="flex gap-1">
-                  <button onClick={() => move(i, -1)} className="px-2 py-1 hover:bg-sand-dark">↑</button>
-                  <button onClick={() => move(i, 1)} className="px-2 py-1 hover:bg-sand-dark">↓</button>
-                </div>
-                <button onClick={() => removeImage(img.id)} className="text-terracotta">Supprimer</button>
+            <div className="space-y-3 p-4">
+              <Field label="Description de la photo">
+                <input className="field" value={img.alt} onChange={(e) => patch(img.id, { alt: e.target.value })} />
+              </Field>
+              <Field label="Où l’afficher">
+                <select className="field" value={img.listingId ?? ""} onChange={(e) => patch(img.id, { listingId: e.target.value || undefined })}>
+                  <option value="">La maison</option>
+                  {listings.data!.map((l) => <option key={l.id} value={l.id}>{l.name.fr}</option>)}
+                </select>
+              </Field>
+              <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+                <button className="underline disabled:no-underline disabled:opacity-40" disabled={i === 0} onClick={() => move(i, i - 1)}>Avancer</button>
+                <button className="underline disabled:no-underline disabled:opacity-40" disabled={i === images.length - 1} onClick={() => move(i, i + 1)}>Reculer</button>
+                <button className="underline disabled:no-underline disabled:opacity-40" disabled={i === 0} onClick={() => move(i, 0)}>En premier</button>
+                <button className="ml-auto text-error underline" onClick={() => change(images.filter((x) => x.id !== img.id))}>Retirer</button>
               </div>
             </div>
-          </div>
+          </li>
         ))}
-      </div>
-      {saving && <p className="text-xs text-ink/40 mt-4">Enregistrement…</p>}
+      </ul>
+      <SaveBar status={status}>
+        <button className={primary} disabled={busy} onClick={() => run(() => api("/api/admin/gallery", "PUT", images), "Enregistré, le site est à jour")}>
+          Enregistrer
+        </button>
+      </SaveBar>
     </div>
   );
 }

@@ -1,34 +1,94 @@
+"use client";
 import Link from "next/link";
-import { getBookings } from "@/lib/data";
+import { useState } from "react";
+import BookingDetail from "@/components/admin/BookingDetail";
+import NewBooking from "@/components/admin/NewBooking";
+import Planning from "@/components/admin/Planning";
+import { Badge, Loading, PageTitle, Panel, formatDate, formatMoney, primary, useLoad } from "@/components/admin/ui";
+import type { BlockedRange, Booking, Listing } from "@/lib/data-types";
+import { addDays, toISODate } from "@/lib/date-utils";
 
-export default async function AdminDashboard() {
-  const bookings = await getBookings();
-  const confirmed = bookings.filter((b) => b.status === "confirmed");
-  const pending = bookings.filter((b) => b.status === "pending");
-  const revenue = confirmed.reduce((sum, b) => sum + b.depositAmount, 0);
+type Setup = { configured: Record<string, boolean>; database: boolean; email: boolean };
+
+export default function AdminDashboard() {
+  const bookings = useLoad<Booking[]>("/api/admin/bookings");
+  const blocked = useLoad<BlockedRange[]>("/api/admin/blocked-dates");
+  const listings = useLoad<Listing[]>("/api/admin/listings");
+  const setup = useLoad<Setup>("/api/admin/settings");
+  const [selected, setSelected] = useState<Booking | null>(null);
+  const [creating, setCreating] = useState(false);
+
+  if (!bookings.data || !blocked.data || !listings.data || !setup.data) {
+    return <Loading error={bookings.error ?? blocked.error ?? listings.error ?? setup.error} />;
+  }
+
+  const today = toISODate(new Date());
+  const inAMonth = toISODate(addDays(new Date(), 30));
+  const confirmed = bookings.data.filter((b) => b.status === "confirmed");
+  const current = confirmed.filter((b) => b.checkOut >= today).sort((a, b) => a.checkIn.localeCompare(b.checkIn));
+  const review = bookings.data.filter((b) => b.needsReview);
+  const sum = (list: Booking[], key: "depositAmount" | "balanceAmount") => list.reduce((n, b) => n + b[key], 0);
+  const ready = setup.data.database && setup.data.email && Object.values(setup.data.configured).some(Boolean);
+
+  const stats = [
+    { label: "Arrivées sous 30 jours", value: current.filter((b) => b.checkIn >= today && b.checkIn <= inAMonth).length },
+    { label: "Séjours à venir ou en cours", value: current.length },
+    { label: "Acomptes reçus sur ces séjours", value: formatMoney(sum(current.filter((b) => b.paymentStatus === "paid"), "depositAmount")) },
+    { label: "Soldes à encaisser sur place", value: formatMoney(sum(current.filter((b) => !b.balancePaid), "balanceAmount")) },
+  ];
 
   return (
     <div>
-      <h1 className="text-2xl font-serif mb-8">Vue d&apos;ensemble</h1>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-10">
-        <Stat label="Réservations confirmées" value={confirmed.length} />
-        <Stat label="En attente" value={pending.length} />
-        <Stat label="Acomptes encaissés" value={`${revenue.toFixed(2)} €`} />
-      </div>
-      <div className="flex flex-wrap gap-4 text-sm">
-        <Link href="/admin/bookings" className="underline text-terracotta">Voir toutes les réservations →</Link>
-        <Link href="/admin/villa" className="underline text-terracotta">Modifier la fiche villa →</Link>
-        <Link href="/admin/gallery" className="underline text-terracotta">Gérer la galerie →</Link>
-      </div>
-    </div>
-  );
-}
+      <PageTitle title="Bonjour">
+        <button className={primary} onClick={() => setCreating(true)} disabled={!setup.data.database}>Nouvelle réservation</button>
+      </PageTitle>
 
-function Stat({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="border border-black/10 bg-white p-6">
-      <p className="text-2xl font-serif text-terracotta">{value}</p>
-      <p className="text-xs uppercase tracking-wide text-ink/50 mt-1">{label}</p>
+      {!ready && (
+        <p className="mb-6 rounded-photo border border-black p-5">
+          La réservation en ligne n’est pas encore ouverte. <Link href="/admin/settings" className="underline">Voir ce qui manque</Link>
+        </p>
+      )}
+      {review.map((b) => (
+        <button key={b.id} onClick={() => setSelected(b)} className="mb-3 block w-full rounded-photo border border-error p-5 text-left text-error">
+          Paiement à vérifier : {b.customerName}, {formatDate(b.checkIn)} au {formatDate(b.checkOut)}
+        </button>
+      ))}
+
+      <dl className="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-photo bg-ink/15 lg:grid-cols-4">
+        {stats.map((s) => (
+          <div key={s.label} className="flex flex-col-reverse justify-end gap-1 bg-white p-5">
+            <dt className="text-sm">{s.label}</dt>
+            <dd className="text-2xl font-light md:text-3xl">{s.value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <Panel>
+        <Planning bookings={bookings.data} blocked={blocked.data} listings={listings.data} onSelect={setSelected} />
+      </Panel>
+
+      <Panel title="Prochains séjours">
+        {current.length === 0 ? (
+          <p>Aucun séjour à venir.</p>
+        ) : (
+          <ul className="divide-y divide-ink/15">
+            {current.slice(0, 6).map((b) => (
+              <li key={b.id}>
+                <button onClick={() => setSelected(b)} className="flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3.5 text-left hover:opacity-60">
+                  <span>
+                    <span className="font-semibold">{b.customerName}</span>, {b.listingName}
+                    <span className="block text-sm">{formatDate(b.checkIn)} au {formatDate(b.checkOut)}</span>
+                  </span>
+                  <Badge booking={b} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+
+      {selected && <BookingDetail booking={selected} onClose={() => setSelected(null)} onChange={bookings.reload} />}
+      {creating && <NewBooking listings={listings.data} onClose={() => setCreating(false)} onCreated={bookings.reload} />}
     </div>
   );
 }

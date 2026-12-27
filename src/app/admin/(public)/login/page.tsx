@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import AdminFooter from "@/components/admin/AdminFooter";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -32,29 +33,34 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-sand px-5">
-      <form onSubmit={handleSubmit} className="w-full max-w-sm border border-black/10 p-8 bg-white">
-        <p className="text-xs uppercase tracking-[0.25em] text-terracotta mb-2 text-center">Administration</p>
-        <h1 className="text-2xl font-serif text-center mb-8">La Casita de Nanie</h1>
-        <label className="block mb-6">
-          <span className="text-xs uppercase tracking-wide text-ink/50">Mot de passe</span>
-          <input
-            type="password"
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            autoFocus
-            className="mt-1 w-full border border-black/10 px-3 py-2"
-          />
-        </label>
-        {error && <p className="text-sm text-error mb-4">{error}</p>}
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full rounded-full bg-terracotta text-white py-3 text-sm tracking-wide hover:bg-terracotta-dark transition-colors disabled:opacity-40"
-        >
-          {loading ? "Connexion…" : "Se connecter"}
-        </button>
-      </form>
+    <div className="flex min-h-svh flex-col bg-sand px-5">
+      <main className="m-auto w-full max-w-sm py-10">
+        <h1 className="mb-2 text-center text-7xl [-webkit-text-stroke:0.024em_currentColor]">casita.</h1>
+        <p className="mb-10 text-center">Administration</p>
+        <form onSubmit={handleSubmit}>
+          <label className="mb-5 block">
+            <span className="mb-1.5 block">Mot de passe</span>
+            <input
+              type="password"
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
+              autoComplete="current-password"
+              autoFocus
+              required
+              className="field"
+            />
+          </label>
+          {error && <p role="alert" className="mb-5 text-error">{error}</p>}
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-full bg-black py-4 text-white transition-colors hover:bg-graphite disabled:opacity-60"
+          >
+            {loading ? "Connexion…" : "Se connecter"}
+          </button>
+        </form>
+      </main>
+      <AdminFooter />
     </div>
   );
 }

@@ -1,105 +1,84 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Loading, PageTitle, Panel, StatusLine, api, useAction, useLoad } from "@/components/admin/ui";
+import type { SiteSettings } from "@/lib/data-types";
 
-type Settings = {
-  stripeEnabled: boolean;
-  paypalEnabled: boolean;
-  revolutEnabled: boolean;
-  stripeConfigured: boolean;
-  paypalConfigured: boolean;
-  revolutConfigured: boolean;
+type Setup = {
+  settings: SiteSettings;
+  configured: { stripe: boolean; paypal: boolean; revolut: boolean };
+  database: boolean;
+  email: boolean;
+  stripeWebhook: boolean;
 };
 
-export default function AdminSettingsPage() {
-  const [settings, setSettings] = useState<Settings | null>(null);
-  const [saving, setSaving] = useState(false);
+const providers = [
+  { id: "stripe", key: "stripeEnabled", name: "Carte bancaire (Stripe)", vars: "STRIPE_SECRET_KEY" },
+  { id: "paypal", key: "paypalEnabled", name: "PayPal", vars: "PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET et PAYPAL_MODE" },
+  { id: "revolut", key: "revolutEnabled", name: "Revolut", vars: "REVOLUT_API_KEY et REVOLUT_MODE" },
+] as const;
 
-  useEffect(() => {
-    fetch("/api/admin/settings")
-      .then((r) => r.json())
-      .then(setSettings);
-  }, []);
+export default function AdminSettings() {
+  const { data, setData, error } = useLoad<Setup>("/api/admin/settings");
+  const { status, run, busy } = useAction();
+  if (!data) return <Loading error={error} />;
 
-  async function toggle(key: "stripeEnabled" | "paypalEnabled" | "revolutEnabled") {
-    if (!settings) return;
-    const updated = { ...settings, [key]: !settings[key] };
-    setSettings(updated);
-    setSaving(true);
-    await fetch("/api/admin/settings", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        stripeEnabled: updated.stripeEnabled,
-        paypalEnabled: updated.paypalEnabled,
-        revolutEnabled: updated.revolutEnabled,
-      }),
-    });
-    setSaving(false);
+  async function toggle(key: keyof SiteSettings) {
+    const settings = { ...data!.settings, [key]: !data!.settings[key] };
+    const saved = await run(() => api<SiteSettings>("/api/admin/settings", "PUT", settings));
+    if (saved) setData({ ...data!, settings: saved });
   }
 
-  if (!settings) return <p>Chargement…</p>;
+  const checks = [
+    { ok: data.database, label: "Base de données", help: "à connecter dans Vercel : sans elle, rien ne peut être enregistré" },
+    { ok: Object.values(data.configured).some(Boolean), label: "Moyen de paiement", help: "ajoutez au moins une clé ci-dessous" },
+    { ok: data.email, label: "Emails de confirmation", help: "variables RESEND_API_KEY, RESEND_FROM_EMAIL et ADMIN_EMAIL" },
+    ...(data.configured.stripe
+      ? [{ ok: data.stripeWebhook, label: "Notifications Stripe", help: "variable STRIPE_WEBHOOK_SECRET : sans elle, un client qui ferme la page après avoir payé n’est pas confirmé" }]
+      : []),
+  ];
 
   return (
     <div>
-      <h1 className="text-2xl font-serif mb-8">Moyens de paiement</h1>
-      <p className="text-sm text-ink/60 mb-8">
-        Les clés API se configurent via les variables d&apos;environnement du serveur. Ici, activez ou désactivez
-        temporairement un moyen de paiement déjà configuré.
-      </p>
-
-      <div className="space-y-4">
-        <ProviderRow
-          name="Stripe (carte bancaire)"
-          configured={settings.stripeConfigured}
-          enabled={settings.stripeEnabled}
-          onToggle={() => toggle("stripeEnabled")}
-        />
-        <ProviderRow
-          name="PayPal"
-          configured={settings.paypalConfigured}
-          enabled={settings.paypalEnabled}
-          onToggle={() => toggle("paypalEnabled")}
-        />
-        <ProviderRow
-          name="Revolut"
-          configured={settings.revolutConfigured}
-          enabled={settings.revolutEnabled}
-          onToggle={() => toggle("revolutEnabled")}
-        />
-      </div>
-      {saving && <p className="text-xs text-ink/40 mt-4">Enregistrement…</p>}
-    </div>
-  );
-}
-
-function ProviderRow({
-  name,
-  configured,
-  enabled,
-  onToggle,
-}: {
-  name: string;
-  configured: boolean;
-  enabled: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <div className="flex items-center justify-between border border-black/10 bg-white p-5">
-      <div>
-        <p className="font-medium">{name}</p>
-        <p className={`text-xs ${configured ? "text-ink/50" : "text-error"}`}>
-          {configured ? "Clés API configurées" : "Clés API manquantes (voir README)"}
+      <PageTitle title="Paiements" />
+      <Panel title="Réservation en ligne">
+        <ul className="divide-y divide-ink/15">
+          {checks.map((c) => (
+            <li key={c.label} className="flex flex-wrap justify-between gap-x-6 py-3.5">
+              <span className="font-semibold">{c.label}</span>
+              <span className={c.ok ? "" : "text-error"}>{c.ok ? "Prêt" : `Manquant : ${c.help}`}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-5 text-sm">
+          Le client règle 30 % du séjour en ligne, le reste sur place. Les clés se saisissent dans Vercel (Settings, Environment
+          Variables), jamais ici.
         </p>
-      </div>
-      <button
-        onClick={onToggle}
-        disabled={!configured}
-        className={`px-4 py-2 rounded-full text-sm ${
-          enabled && configured ? "bg-terracotta text-white" : "bg-sand-dark text-ink/50"
-        } disabled:opacity-40`}
-      >
-        {enabled && configured ? "Activé" : "Désactivé"}
-      </button>
+      </Panel>
+      <Panel title="Moyens de paiement proposés">
+        <ul className="divide-y divide-ink/15">
+          {providers.map((p) => {
+            const on = data.configured[p.id] && data.settings[p.key];
+            return (
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-4 py-4">
+                <span>
+                  <span className="font-semibold">{p.name}</span>
+                  {!data.configured[p.id] && <span className="block text-sm">Clés manquantes : {p.vars}</span>}
+                </span>
+                <button
+                  role="switch"
+                  aria-checked={on}
+                  aria-label={p.name}
+                  disabled={busy || !data.configured[p.id]}
+                  onClick={() => toggle(p.key)}
+                  className={`rounded-full border border-black px-5 py-2 text-sm disabled:opacity-50 ${on ? "bg-black text-white" : ""}`}
+                >
+                  {on ? "Activé" : "Désactivé"}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <StatusLine status={status} />
+      </Panel>
     </div>
   );
 }

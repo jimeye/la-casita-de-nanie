@@ -1,178 +1,78 @@
 "use client";
-import { useEffect, useState } from "react";
+import LocalizedField from "@/components/admin/LocalizedField";
+import { Field, Loading, NumberField, PageTitle, Panel, SaveBar, api, primary, secondary, useAction, useLoad } from "@/components/admin/ui";
 import type { VillaData } from "@/lib/data-types";
 
-export default function AdminVillaPage() {
-  const [villa, setVilla] = useState<VillaData | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+export default function AdminVilla() {
+  const { data: villa, setData, error } = useLoad<VillaData>("/api/admin/villa");
+  const { status, run, busy, clear } = useAction();
+  if (!villa) return <Loading error={error} />;
 
-  useEffect(() => {
-    fetch("/api/admin/villa")
-      .then((r) => r.json())
-      .then(setVilla);
-  }, []);
-
-  async function handleSave() {
-    if (!villa) return;
-    setSaving(true);
-    setSaved(false);
-    await fetch("/api/admin/villa", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(villa),
-    });
-    setSaving(false);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
-  }
-
-  if (!villa) return <p>Chargement…</p>;
-
-  function updateAmenity(index: number, locale: "fr" | "en" | "es", value: string) {
-    if (!villa) return;
-    const amenities = [...villa.amenities];
-    amenities[index] = { ...amenities[index], [locale]: value };
-    setVilla({ ...villa, amenities });
-  }
+  const change = (patch: Partial<VillaData>) => {
+    clear();
+    setData({ ...villa, ...patch });
+  };
+  const text = (label: string, key: "name" | "address" | "city" | "currency" | "contactEmail" | "contactPhone" | "instagram" | "facebook", type = "text") => (
+    <Field label={label}>
+      <input className="field" type={type} value={villa[key] ?? ""} onChange={(e) => change({ [key]: e.target.value })} />
+    </Field>
+  );
 
   return (
     <div>
-      <h1 className="text-2xl font-serif mb-8">Fiche villa</h1>
-
-      <Section title="Général">
-        <Field label="Nom">
-          <input className="input" value={villa.name} onChange={(e) => setVilla({ ...villa, name: e.target.value })} />
-        </Field>
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="Chambres">
-            <input type="number" className="input" value={villa.bedrooms} onChange={(e) => setVilla({ ...villa, bedrooms: Number(e.target.value) })} />
-          </Field>
-          <Field label="Salles de bain">
-            <input type="number" className="input" value={villa.bathrooms} onChange={(e) => setVilla({ ...villa, bathrooms: Number(e.target.value) })} />
-          </Field>
-          <Field label="Piscine">
-            <select className="input" value={villa.hasPool ? "yes" : "no"} onChange={(e) => setVilla({ ...villa, hasPool: e.target.value === "yes" })}>
-              <option value="yes">Oui</option>
-              <option value="no">Non</option>
-            </select>
-          </Field>
+      <PageTitle title="La maison" />
+      <Panel title="Contact">
+        <div className="grid gap-4 sm:grid-cols-2">
+          {text("Email", "contactEmail", "email")}
+          {text("Téléphone / WhatsApp", "contactPhone", "tel")}
+          {text("Instagram (adresse complète)", "instagram", "url")}
+          {text("Facebook (adresse complète)", "facebook", "url")}
         </div>
-        <Field label="Adresse">
-          <input className="input" value={villa.address} onChange={(e) => setVilla({ ...villa, address: e.target.value })} />
-        </Field>
-      </Section>
-
-      <Section title="Devise">
-        <Field label="Devise (utilisée pour toutes les chambres)">
-          <input className="input" value={villa.currency} onChange={(e) => setVilla({ ...villa, currency: e.target.value })} />
-        </Field>
-        <p className="text-xs text-ink/50">
-          Les prix par nuit, frais de ménage, acompte et séjour minimum se gèrent maintenant par
-          chambre / offre dans l&apos;onglet <b>Chambres</b>.
-        </p>
-      </Section>
-
-      <Section title="Contact">
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="Email">
-            <input className="input" value={villa.contactEmail} onChange={(e) => setVilla({ ...villa, contactEmail: e.target.value })} />
-          </Field>
-          <Field label="Téléphone">
-            <input className="input" value={villa.contactPhone} onChange={(e) => setVilla({ ...villa, contactPhone: e.target.value })} />
-          </Field>
-          <Field label="Instagram (adresse du profil)">
-            <input className="input" value={villa.instagram ?? ""} onChange={(e) => setVilla({ ...villa, instagram: e.target.value })} />
-          </Field>
-          <Field label="Facebook (adresse du profil)">
-            <input className="input" value={villa.facebook ?? ""} onChange={(e) => setVilla({ ...villa, facebook: e.target.value })} />
-          </Field>
+      </Panel>
+      <Panel title="Présentation">
+        <div className="space-y-4">
+          <LocalizedField label="Accroche" value={villa.tagline} onChange={(tagline) => change({ tagline })} />
+          <LocalizedField label="Description" rows={7} value={villa.description} onChange={(description) => change({ description })} />
         </div>
-      </Section>
-
-      <Section title="Accroche (par langue)">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {(["fr", "en", "es"] as const).map((locale) => (
-            <Field key={locale} label={locale.toUpperCase()}>
-              <input
-                className="input"
-                value={villa.tagline[locale]}
-                onChange={(e) => setVilla({ ...villa, tagline: { ...villa.tagline, [locale]: e.target.value } })}
-              />
-            </Field>
-          ))}
+      </Panel>
+      <Panel title="Lieu et capacité">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {text("Nom", "name")}
+          {text("Adresse", "address")}
+          {text("Ville", "city")}
+          <NumberField label="Chambres" value={villa.bedrooms} onChange={(bedrooms) => change({ bedrooms })} />
+          <NumberField label="Salles de bain" value={villa.bathrooms} onChange={(bathrooms) => change({ bathrooms })} />
+          {text("Devise (EUR)", "currency")}
         </div>
-      </Section>
-
-      <Section title="Description (par langue)">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {(["fr", "en", "es"] as const).map((locale) => (
-            <Field key={locale} label={locale.toUpperCase()}>
-              <textarea
-                rows={6}
-                className="input"
-                value={villa.description[locale]}
-                onChange={(e) => setVilla({ ...villa, description: { ...villa.description, [locale]: e.target.value } })}
-              />
-            </Field>
-          ))}
-        </div>
-      </Section>
-
-      <Section title="Équipements">
-        <div className="space-y-3">
+        <label className="mt-5 flex items-center gap-3">
+          <input type="checkbox" className="size-5 accent-black" checked={villa.hasPool} onChange={(e) => change({ hasPool: e.target.checked })} />
+          La maison a une piscine
+        </label>
+      </Panel>
+      <Panel title="Équipements">
+        <div className="space-y-6">
           {villa.amenities.map((a, i) => (
-            <div key={i} className="grid grid-cols-3 gap-3">
-              <input className="input" value={a.fr} onChange={(e) => updateAmenity(i, "fr", e.target.value)} placeholder="FR" />
-              <input className="input" value={a.en} onChange={(e) => updateAmenity(i, "en", e.target.value)} placeholder="EN" />
-              <input className="input" value={a.es} onChange={(e) => updateAmenity(i, "es", e.target.value)} placeholder="ES" />
+            <div key={i}>
+              <LocalizedField
+                label={`Équipement ${i + 1}`}
+                value={a}
+                onChange={(v) => change({ amenities: villa.amenities.map((x, j) => (j === i ? v : x)) })}
+              />
+              <button className="mt-2 text-sm underline" onClick={() => change({ amenities: villa.amenities.filter((_, j) => j !== i) })}>
+                Retirer l’équipement {i + 1}
+              </button>
             </div>
           ))}
-          <button
-            type="button"
-            className="text-sm text-terracotta underline"
-            onClick={() => setVilla({ ...villa, amenities: [...villa.amenities, { fr: "", en: "", es: "" }] })}
-          >
-            + Ajouter un équipement
+          <button className={secondary} onClick={() => change({ amenities: [...villa.amenities, { fr: "", en: "", es: "" }] })}>
+            Ajouter un équipement
           </button>
         </div>
-      </Section>
-
-      <button
-        onClick={handleSave}
-        disabled={saving}
-        className="rounded-full bg-terracotta text-white px-8 py-3 text-sm tracking-wide hover:bg-terracotta-dark transition-colors disabled:opacity-40"
-      >
-        {saving ? "Enregistrement…" : saved ? "Enregistré ✓" : "Enregistrer"}
-      </button>
-
-      <style jsx global>{`
-        .input {
-          width: 100%;
-          border: 1px solid rgba(0, 0, 0, 0.1);
-          padding: 0.5rem 0.75rem;
-          background: white;
-          margin-top: 0.25rem;
-        }
-      `}</style>
+      </Panel>
+      <SaveBar status={status}>
+        <button className={primary} disabled={busy} onClick={() => run(() => api("/api/admin/villa", "PUT", villa), "Enregistré, le site est à jour")}>
+          Enregistrer
+        </button>
+      </SaveBar>
     </div>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="mb-10">
-      <h2 className="text-xs uppercase tracking-wide text-ink/50 mb-4">{title}</h2>
-      <div className="space-y-4">{children}</div>
-    </div>
-  );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="block text-sm">
-      <span className="text-xs text-ink/50">{label}</span>
-      {children}
-    </label>
   );
 }

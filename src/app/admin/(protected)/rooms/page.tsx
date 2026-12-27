@@ -1,199 +1,82 @@
 "use client";
-import { useEffect, useState } from "react";
-import type { Listing, ListingType } from "@/lib/data-types";
+import LocalizedField from "@/components/admin/LocalizedField";
+import { Loading, NumberField, PageTitle, Panel, SaveBar, api, formatMoney, primary, secondary, useAction, useLoad } from "@/components/admin/ui";
+import type { Booking, Listing } from "@/lib/data-types";
+import { toISODate } from "@/lib/date-utils";
+import { quote } from "@/lib/pricing";
 
-const emptyListing = (): Listing => ({
+const empty = (order: number): Listing => ({
   id: crypto.randomUUID(),
   type: "room",
-  order: 99,
+  order,
   name: { fr: "", en: "", es: "" },
   description: { fr: "", en: "", es: "" },
   capacity: 2,
   bedrooms: 1,
   pricePerNight: 150,
   cleaningFee: 20,
-  depositPercent: 30,
   minNights: 1,
 });
 
-export default function AdminRoomsPage() {
-  const [listings, setListings] = useState<Listing[] | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+export default function AdminRooms() {
+  const { data: listings, setData, error } = useLoad<Listing[]>("/api/admin/listings");
+  const bookings = useLoad<Booking[]>("/api/admin/bookings");
+  const { status, run, busy, clear } = useAction();
+  if (!listings || !bookings.data) return <Loading error={error ?? bookings.error} />;
 
-  useEffect(() => {
-    fetch("/api/admin/listings")
-      .then((r) => r.json())
-      .then(setListings);
-  }, []);
+  const change = (id: string, patch: Partial<Listing>) => {
+    clear();
+    setData(listings.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+  };
 
-  async function save(updated: Listing[]) {
-    setListings(updated);
-    setSaving(true);
-    setSaved(false);
-    await fetch("/api/admin/listings", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(updated),
-    });
-    setSaving(false);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+  const today = toISODate(new Date());
+  const hasStays = (id: string) => bookings.data!.some((b) => b.listingId === id && b.status !== "cancelled" && b.checkOut >= today);
+
+  function remove(l: Listing) {
+    if (hasStays(l.id)) return window.alert("Cette chambre a des réservations à venir : annulez-les d’abord.");
+    if (!window.confirm(`Retirer « ${l.name.fr || "Sans nom"} » du site ? Ce sera effectif après « Enregistrer ».`)) return;
+    clear();
+    setData(listings!.filter((x) => x.id !== l.id));
   }
-
-  function updateListing(id: string, patch: Partial<Listing>) {
-    if (!listings) return;
-    setListings(listings.map((l) => (l.id === id ? { ...l, ...patch } : l)));
-  }
-
-  function updateLocalized(id: string, field: "name" | "description", locale: "fr" | "en" | "es", value: string) {
-    if (!listings) return;
-    const listing = listings.find((l) => l.id === id);
-    if (!listing) return;
-    updateListing(id, { [field]: { ...listing[field], [locale]: value } });
-  }
-
-  function addRoom() {
-    if (!listings) return;
-    save([...listings, emptyListing()]);
-  }
-
-  function removeListing(id: string) {
-    if (!listings) return;
-    save(listings.filter((l) => l.id !== id));
-  }
-
-  if (!listings) return <p>Chargement…</p>;
 
   return (
     <div>
-      <h1 className="text-2xl font-serif mb-2">Chambres &amp; offres</h1>
-      <p className="text-sm text-ink/60 mb-8">
-        Gérez ici chaque chambre en location individuelle et l&apos;offre &laquo;&nbsp;maison entière&nbsp;&raquo;.
-        Toute réservation sur une chambre bloque automatiquement l&apos;option maison entière, et inversement.
-        Entre les chambres, une nuit où les 3 autres chambres seraient déjà occupées bloque automatiquement
-        la dernière restante : il reste toujours au moins une chambre libre pour vous.
-      </p>
-
-      <div className="space-y-8">
-        {listings
-          .sort((a, b) => a.order - b.order)
-          .map((listing) => (
-            <div key={listing.id} className="border border-black/10 bg-white p-6">
-              <div className="flex items-center justify-between mb-6">
-                <select
-                  value={listing.type}
-                  onChange={(e) => updateListing(listing.id, { type: e.target.value as ListingType })}
-                  className="input w-auto"
-                >
-                  <option value="room">Chambre</option>
-                  <option value="whole-house">Maison entière</option>
-                </select>
-                <button onClick={() => removeListing(listing.id)} className="text-terracotta text-xs">
-                  Supprimer
-                </button>
+      <PageTitle title="Chambres et prix">
+        <button className={secondary} onClick={() => setData([...listings, empty(listings.length + 1)])}>Ajouter une chambre</button>
+      </PageTitle>
+      {listings.map((l) => {
+        const nights = Math.max(l.minNights || 1, 3);
+        const example = quote(l, nights);
+        return (
+          <Panel key={l.id} title={l.name.fr || "Nouvelle chambre"}>
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
+                <NumberField label="Prix par nuit (€)" min={1} step="0.01" value={l.pricePerNight} onChange={(n) => change(l.id, { pricePerNight: n })} />
+                <NumberField label="Ménage (€)" step="0.01" value={l.cleaningFee} onChange={(n) => change(l.id, { cleaningFee: n })} />
+                <NumberField label="Nuits minimum" min={1} value={l.minNights} onChange={(n) => change(l.id, { minNights: n })} />
+                <NumberField label="Voyageurs max" min={1} value={l.capacity} onChange={(n) => change(l.id, { capacity: n })} />
+                <NumberField label="Chambres" min={1} value={l.bedrooms} onChange={(n) => change(l.id, { bedrooms: n })} />
               </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-                {(["fr", "en", "es"] as const).map((locale) => (
-                  <label key={locale} className="block text-sm">
-                    <span className="text-xs text-ink/50">Nom ({locale.toUpperCase()})</span>
-                    <input
-                      className="input"
-                      value={listing.name[locale]}
-                      onChange={(e) => updateLocalized(listing.id, "name", locale, e.target.value)}
-                    />
-                  </label>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-                {(["fr", "en", "es"] as const).map((locale) => (
-                  <label key={locale} className="block text-sm">
-                    <span className="text-xs text-ink/50">Description ({locale.toUpperCase()})</span>
-                    <textarea
-                      rows={3}
-                      className="input"
-                      value={listing.description[locale]}
-                      onChange={(e) => updateLocalized(listing.id, "description", locale, e.target.value)}
-                    />
-                  </label>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-                <label className="block text-sm">
-                  <span className="text-xs text-ink/50">Voyageurs max</span>
-                  <input
-                    type="number"
-                    className="input"
-                    value={listing.capacity}
-                    onChange={(e) => updateListing(listing.id, { capacity: Number(e.target.value) })}
-                  />
-                </label>
-                <label className="block text-sm">
-                  <span className="text-xs text-ink/50">Chambres incluses</span>
-                  <input
-                    type="number"
-                    className="input"
-                    value={listing.bedrooms}
-                    onChange={(e) => updateListing(listing.id, { bedrooms: Number(e.target.value) })}
-                  />
-                </label>
-                <label className="block text-sm">
-                  <span className="text-xs text-ink/50">Prix / nuit</span>
-                  <input
-                    type="number"
-                    className="input"
-                    value={listing.pricePerNight}
-                    onChange={(e) => updateListing(listing.id, { pricePerNight: Number(e.target.value) })}
-                  />
-                </label>
-                <label className="block text-sm">
-                  <span className="text-xs text-ink/50">Frais de ménage</span>
-                  <input
-                    type="number"
-                    className="input"
-                    value={listing.cleaningFee}
-                    onChange={(e) => updateListing(listing.id, { cleaningFee: Number(e.target.value) })}
-                  />
-                </label>
-                <label className="block text-sm">
-                  <span className="text-xs text-ink/50">Séjour min (nuits)</span>
-                  <input
-                    type="number"
-                    className="input"
-                    value={listing.minNights}
-                    onChange={(e) => updateListing(listing.id, { minNights: Number(e.target.value) })}
-                  />
-                </label>
-              </div>
+              {Number.isFinite(example.total) && (
+                <p className="text-sm">
+                  Exemple, {nights} nuits : {formatMoney(example.total)}, dont {formatMoney(example.deposit)} d’acompte (30 %) et{" "}
+                  {formatMoney(example.balance)} sur place.
+                </p>
+              )}
+              <LocalizedField label="Nom" value={l.name} onChange={(name) => change(l.id, { name })} />
+              <LocalizedField label="Description" rows={4} value={l.description} onChange={(description) => change(l.id, { description })} />
+              {l.type === "room" && (
+                <button className="text-sm text-error underline" onClick={() => remove(l)}>Retirer cette chambre</button>
+              )}
             </div>
-          ))}
-      </div>
-
-      <div className="flex items-center gap-4 mt-8">
-        <button onClick={addRoom} className="text-sm text-terracotta underline">
-          + Ajouter une chambre
+          </Panel>
+        );
+      })}
+      <SaveBar status={status}>
+        <button className={primary} disabled={busy} onClick={() => run(() => api("/api/admin/listings", "PUT", listings), "Enregistré, le site est à jour")}>
+          Enregistrer
         </button>
-        <button
-          onClick={() => save(listings)}
-          disabled={saving}
-          className="rounded-full bg-terracotta text-white px-8 py-3 text-sm tracking-wide hover:bg-terracotta-dark transition-colors disabled:opacity-40"
-        >
-          {saving ? "Enregistrement…" : saved ? "Enregistré ✓" : "Enregistrer"}
-        </button>
-      </div>
-
-      <style jsx global>{`
-        .input {
-          width: 100%;
-          border: 1px solid rgba(0, 0, 0, 0.1);
-          padding: 0.5rem 0.75rem;
-          background: white;
-          margin-top: 0.25rem;
-        }
-      `}</style>
+      </SaveBar>
     </div>
   );
 }

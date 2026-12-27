@@ -1,112 +1,76 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { Field, Loading, PageTitle, Panel, StatusLine, api, formatDate, primary, useAction, useLoad } from "@/components/admin/ui";
 import type { BlockedRange, Listing } from "@/lib/data-types";
 
-export default function AdminBlockedDatesPage() {
-  const [ranges, setRanges] = useState<BlockedRange[]>([]);
-  const [listings, setListings] = useState<Listing[]>([]);
+export default function AdminBlockedDates() {
+  const ranges = useLoad<BlockedRange[]>("/api/admin/blocked-dates");
+  const listings = useLoad<Listing[]>("/api/admin/listings");
   const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
-  const [reason, setReason] = useState("");
-  const [listingId, setListingId] = useState("");
+  const { status, run, busy } = useAction();
 
-  useEffect(() => {
-    fetch("/api/admin/blocked-dates")
-      .then((r) => r.json())
-      .then(setRanges);
-    fetch("/api/admin/listings")
-      .then((r) => r.json())
-      .then(setListings);
-  }, []);
+  if (!ranges.data || !listings.data) return <Loading error={ranges.error ?? listings.error} />;
 
-  async function addRange() {
-    if (!start || !end) return;
-    const res = await fetch("/api/admin/blocked-dates", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ start, end, reason, listingId: listingId || undefined }),
-    });
-    const data = await res.json();
-    if (data.ok) {
-      setRanges(data.ranges);
+  async function add(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const updated = await run(
+      () => api<BlockedRange[]>("/api/admin/blocked-dates", "POST", Object.fromEntries(new FormData(form))),
+      "Dates bloquées"
+    );
+    if (updated) {
+      ranges.setData(updated);
+      form.reset();
       setStart("");
-      setEnd("");
-      setReason("");
-      setListingId("");
     }
   }
 
-  async function removeRange(id: string) {
-    const res = await fetch(`/api/admin/blocked-dates?id=${id}`, { method: "DELETE" });
-    const data = await res.json();
-    if (data.ok) setRanges(data.ranges);
+  async function remove(id: string) {
+    const updated = await run(() => api<BlockedRange[]>(`/api/admin/blocked-dates?id=${encodeURIComponent(id)}`, "DELETE"), "Dates libérées");
+    if (updated) ranges.setData(updated);
   }
 
-  function listingLabel(id?: string) {
-    if (!id) return "Toute la maison";
-    return listings.find((l) => l.id === id)?.name.fr || id;
-  }
+  const nameOf = (id?: string) => (id ? listings.data!.find((l) => l.id === id)?.name.fr ?? "Hébergement supprimé" : "Toute la maison");
 
   return (
     <div>
-      <h1 className="text-2xl font-serif mb-8">Disponibilités</h1>
-      <p className="text-sm text-ink/60 mb-6">
-        Les réservations confirmées bloquent automatiquement les dates concernées (une réservation de
-        chambre bloque aussi l&apos;option maison entière). Utilisez ce module pour bloquer manuellement
-        d&apos;autres périodes (travaux, usage personnel…), sur une chambre précise ou sur toute la maison.
-      </p>
-
-      <div className="border border-black/10 bg-white p-6 mb-8">
-        <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_1fr_1fr_auto] gap-3">
-          <label className="text-sm">
-            <span className="text-xs text-ink/50">Début</span>
-            <input type="date" className="w-full border border-black/10 px-3 py-2 mt-1" value={start} onChange={(e) => setStart(e.target.value)} />
-          </label>
-          <label className="text-sm">
-            <span className="text-xs text-ink/50">Fin</span>
-            <input type="date" className="w-full border border-black/10 px-3 py-2 mt-1" value={end} onChange={(e) => setEnd(e.target.value)} />
-          </label>
-          <label className="text-sm">
-            <span className="text-xs text-ink/50">Chambre concernée</span>
-            <select
-              className="w-full border border-black/10 px-3 py-2 mt-1"
-              value={listingId}
-              onChange={(e) => setListingId(e.target.value)}
-            >
+      <PageTitle title="Dates bloquées" />
+      <Panel title="Fermer des dates à la réservation">
+        <form onSubmit={add} className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Hébergement">
+            <select className="field" name="listingId">
               <option value="">Toute la maison</option>
-              {listings
-                .filter((l) => l.type === "room")
-                .map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name.fr}
-                  </option>
-                ))}
+              {listings.data.filter((l) => l.type === "room").map((l) => <option key={l.id} value={l.id}>{l.name.fr}</option>)}
             </select>
-          </label>
-          <label className="text-sm">
-            <span className="text-xs text-ink/50">Raison (optionnel)</span>
-            <input className="w-full border border-black/10 px-3 py-2 mt-1" value={reason} onChange={(e) => setReason(e.target.value)} />
-          </label>
-          <button onClick={addRange} className="self-end rounded-full bg-terracotta text-white px-6 py-2 text-sm h-fit">
-            Bloquer
-          </button>
-        </div>
-      </div>
-
-      <div className="border border-black/10 bg-white divide-y divide-black/5">
-        {ranges.map((r) => (
-          <div key={r.id} className="flex items-center justify-between p-4 text-sm">
-            <span>
-              {r.start} → {r.end} <span className="text-ink/50">— {listingLabel(r.listingId)}</span>{" "}
-              {r.reason && <span className="text-ink/50">({r.reason})</span>}
-            </span>
-            <button onClick={() => removeRange(r.id)} className="text-terracotta text-xs">
-              Débloquer
-            </button>
+          </Field>
+          <Field label="Première nuit bloquée">
+            <input className="field" type="date" name="start" required value={start} onChange={(e) => setStart(e.target.value)} />
+          </Field>
+          <Field label="De nouveau libre le"><input className="field" type="date" name="end" required min={start} /></Field>
+          <Field label="Raison (facultatif)"><input className="field" name="reason" maxLength={200} /></Field>
+          <div className="flex items-center gap-4 sm:col-span-2 lg:col-span-4">
+            <button className={primary} disabled={busy}>Bloquer ces dates</button>
+            <StatusLine status={status} />
           </div>
-        ))}
-        {ranges.length === 0 && <p className="p-6 text-center text-ink/40 text-sm">Aucun blocage manuel.</p>}
-      </div>
+        </form>
+      </Panel>
+      <Panel title="Dates bloquées actuellement">
+        {ranges.data.length === 0 ? (
+          <p>Aucune date bloquée.</p>
+        ) : (
+          <ul className="divide-y divide-ink/15">
+            {[...ranges.data].sort((a, b) => a.start.localeCompare(b.start)).map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+                <span>
+                  <span className="font-semibold">{nameOf(r.listingId)}</span>, {formatDate(r.start)} au {formatDate(r.end)}
+                  {r.reason && <span className="block text-sm">{r.reason}</span>}
+                </span>
+                <button className="text-sm underline" disabled={busy} onClick={() => remove(r.id)}>Libérer</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
     </div>
   );
 }
