@@ -41,7 +41,7 @@ npm run test
 - `src/app/admin` : backoffice (protégé par mot de passe `ADMIN_TOKEN`)
 - `src/app/api` : routes API (publiques, paiements, webhooks, admin)
 - `src/lib` : logique métier (données, auth, emails, paiements, i18n)
-- `data/*.json` : contenu du site (villa, chambres/offres, galerie, réservations, dates bloquées, réglages)
+- `data/*.json` : contenu initial du site, utilisé tant que rien n'a été enregistré depuis l'admin
 
 ## Variables d'environnement
 
@@ -52,7 +52,7 @@ Voir `.env.example`. Les principales :
 | `ADMIN_TOKEN` | Mot de passe du backoffice admin (12 caractères minimum ; sans lui, l'admin reste fermé) |
 | `NEXT_PUBLIC_SITE_URL` | URL publique du site (pour les redirections de paiement) |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `ADMIN_EMAIL` | Envoi des emails de confirmation |
-| `GITHUB_TOKEN`, `GITHUB_REPO_OWNER`, `GITHUB_REPO_NAME`, `GITHUB_BRANCH` | Persistance des modifications admin (utile sur Vercel où le système de fichiers est en lecture seule) |
+| `DATABASE_URL` | Base Postgres (Neon) : réservations, contenu modifié dans l'admin, photos envoyées. Les tables sont créées automatiquement |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Paiement par carte via Stripe Checkout |
 | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_MODE` | Paiement PayPal (`sandbox` ou `live`) |
 | `REVOLUT_API_KEY`, `REVOLUT_MODE` | Paiement Revolut Checkout (`sandbox` ou `live`) |
@@ -65,18 +65,28 @@ Un moyen de paiement n'apparaît sur la page de réservation que si ses clés so
 - Revolut : `POST /api/webhooks/revolut` (événement `ORDER_COMPLETED`)
 - PayPal : pas de webhook requis, la capture se fait au retour du client sur `/api/payments/paypal/return`
 
-Ces webhooks sont un filet de sécurité : la page de succès vérifie aussi directement le paiement au retour du client (Stripe via `session_id`, Revolut via l'order id), donc la réservation est confirmée même si le webhook n'est pas encore configuré.
+Ces webhooks confirment aussi les clients qui ferment la page juste après avoir payé. La page de succès vérifie de son côté le paiement auprès du prestataire.
+
+## Réservation avec acompte de 30 %
+
+1. Le client choisit ses dates ; le serveur recalcule le prix (`src/lib/pricing.ts`) et retient les dates 40 minutes, sous verrou : deux clients ne peuvent pas prendre les mêmes (`src/lib/bookings.ts`).
+2. Il règle 30 % du total, ménage compris. Le solde se paie sur place.
+3. Le paiement est vérifié chez le prestataire (montant et devise compris), puis la réservation est confirmée et les emails partent.
+4. Si le paiement arrive trop tard et que les dates ont été reprises, la réservation est signalée « À vérifier » dans l'admin.
+
+Sans `DATABASE_URL` ou sans moyen de paiement, la page de réservation invite à écrire.
+
+Tests avec base (nom finissant par `_test`, elle est vidée) :
+
+```bash
+DATABASE_URL=postgres://postgres@127.0.0.1:5432/casita_test npm run test:run
+```
 
 ## Backoffice admin
 
-Accessible sur `/admin` (redirige vers `/admin/login` si non connecté). Permet de gérer :
+Accessible sur `/admin`. Planning mensuel, réservations (détail, acompte, solde, note, annulation), saisie manuelle, dates bloquées, chambres et prix, photos (envoi direct), fiche de la maison, moyens de paiement et état de la configuration.
 
-- la fiche villa (description multilingue, équipements, contact)
-- les chambres et l'offre "maison entière" (nom, description, capacité, prix/nuit, frais de ménage, acompte, séjour minimum)
-- la galerie photos (URL d'image déjà hébergée, ex. Cloudinary/Imgur/S3), chaque photo pouvant être associée à une chambre précise ou rester générale
-- les réservations (statut)
-- les dates bloquées manuellement, globalement ou pour une chambre précise (en plus des réservations confirmées)
-- l'activation de chaque moyen de paiement
+Annuler une réservation ne rembourse pas : le remboursement se fait chez le prestataire, puis se note dans l'admin.
 
 ## PWA
 
