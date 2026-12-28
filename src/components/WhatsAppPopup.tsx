@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { whatsappUrl } from "@/lib/todo";
 
-/** Bouton fixe qui ouvre une petite fenêtre : le message écrit part dans WhatsApp, directement chez Nanie. */
+/** Bouton fixe qui ouvre une petite fenêtre : le message écrit part dans WhatsApp, directement chez Melanie. */
 export default function WhatsAppPopup({ phone, t }: { phone: string; t: Dictionary["chat"] }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -32,7 +32,7 @@ export default function WhatsAppPopup({ phone, t }: { phone: string; t: Dictiona
     <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-3 text-ink md:bottom-6 md:right-6">
       {open && (
         <section
-          id="chat-nanie"
+          id="chat"
           aria-label={t.title}
           className="max-h-[calc(100svh-7rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-photo border border-ink/35 bg-sand p-5 shadow-xl"
         >
@@ -56,7 +56,7 @@ export default function WhatsAppPopup({ phone, t }: { phone: string; t: Dictiona
         ref={button}
         type="button"
         aria-expanded={open}
-        aria-controls="chat-nanie"
+        aria-controls="chat"
         onClick={() => setOpen(!open)}
         className="rounded-full border border-white/40 bg-black px-6 py-3.5 text-white shadow-lg transition-colors hover:bg-graphite"
       >

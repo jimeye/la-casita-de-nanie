@@ -156,12 +156,12 @@ export const dictionaries = {
       dialog: "Photo agrandie",
     },
     chat: {
-      open: "Parler à Nanie",
+      open: "Parler à Melanie",
       close: "Fermer",
       title: "Bonjour !",
-      intro: "Une question sur la maison ou vos dates ? Écrivez directement à Nanie sur WhatsApp.",
+      intro: "Une question sur la maison ou vos dates ? Écrivez directement à Melanie sur WhatsApp.",
       message: "Votre message",
-      hello: "Bonjour Nanie, j’ai une question sur la casita.",
+      hello: "Bonjour Melanie, j’ai une question sur la casita.",
       send: "Envoyer sur WhatsApp",
     },
     contact: {
@@ -369,12 +369,12 @@ export const dictionaries = {
       dialog: "Enlarged photo",
     },
     chat: {
-      open: "Talk to Nanie",
+      open: "Talk to Melanie",
       close: "Close",
       title: "Hello!",
-      intro: "A question about the house or your dates? Write directly to Nanie on WhatsApp.",
+      intro: "A question about the house or your dates? Write directly to Melanie on WhatsApp.",
       message: "Your message",
-      hello: "Hello Nanie, I have a question about the casita.",
+      hello: "Hello Melanie, I have a question about the casita.",
       send: "Send on WhatsApp",
     },
     contact: {
@@ -582,12 +582,12 @@ export const dictionaries = {
       dialog: "Foto ampliada",
     },
     chat: {
-      open: "Hablar con Nanie",
+      open: "Hablar con Melanie",
       close: "Cerrar",
       title: "¡Hola!",
-      intro: "¿Una pregunta sobre la casa o tus fechas? Escribe directamente a Nanie por WhatsApp.",
+      intro: "¿Una pregunta sobre la casa o tus fechas? Escribe directamente a Melanie por WhatsApp.",
       message: "Tu mensaje",
-      hello: "Hola Nanie, tengo una pregunta sobre la casita.",
+      hello: "Hola Melanie, tengo una pregunta sobre la casita.",
       send: "Enviar por WhatsApp",
     },
     contact: {
