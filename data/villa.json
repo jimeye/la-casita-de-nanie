@@ -20,7 +20,6 @@
   "amenities": [
     { "fr": "Piscine privée", "en": "Private pool", "es": "Piscina privada" },
     { "fr": "Wifi haut débit", "en": "High-speed Wifi", "es": "Wifi de alta velocidad" },
-    { "fr": "Climatisation", "en": "Air conditioning", "es": "Aire acondicionado" },
     { "fr": "Cuisine équipée", "en": "Fully equipped kitchen", "es": "Cocina totalmente equipada" },
     { "fr": "Parking privé", "en": "Private parking", "es": "Aparcamiento privado" },
     { "fr": "Terrasse ombragée", "en": "Shaded terrace", "es": "Terraza con sombra" },

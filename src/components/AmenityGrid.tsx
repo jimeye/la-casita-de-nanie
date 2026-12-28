@@ -14,13 +14,17 @@ const icons: [RegExp, string][] = [
 ];
 const fallback = "M12 3v18M3 12h18";
 
+// La dernière case s'élargit pour que la grille (2 ou 4 colonnes) reste toujours pleine
+const lastSpan = ["", "md:last:col-span-4", "md:last:col-span-3", "md:last:col-span-2"];
+
 export default function AmenityGrid({ amenities, locale }: { amenities: LocalizedText[]; locale: Locale }) {
+  const span = `${amenities.length % 2 ? "last:col-span-2" : ""} ${lastSpan[amenities.length % 4]}`;
   return (
     <ul className="grid grid-cols-2 gap-px bg-(--line) md:grid-cols-4">
       {amenities.map((a) => (
         <li
           key={a.fr}
-          className="flex min-h-48 flex-col items-center justify-center gap-6 bg-(--bg) px-3 text-center md:min-h-72"
+          className={`flex min-h-48 flex-col items-center justify-center gap-6 bg-(--bg) px-3 text-center md:min-h-72 ${span}`}
         >
           <svg viewBox="0 0 24 24" className="size-11" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d={icons.find(([re]) => re.test(a.fr))?.[1] ?? fallback} />
