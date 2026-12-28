@@ -76,20 +76,16 @@ export default function Effects() {
       }
     };
 
-    let mouse: { x: number; y: number } | null = null;
-    let x = 0;
-    let y = 0;
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse" || !dot.current) return;
-      if (!mouse) {
-        x = e.clientX;
-        y = e.clientY;
-        document.documentElement.classList.add("has-cursor");
-      }
-      mouse = { x: e.clientX, y: e.clientY };
+      document.documentElement.classList.add("has-cursor");
+      // « translate » et non « transform » : l'agrandissement au survol ne doit pas déplacer le rond
+      dot.current.style.translate = `${e.clientX}px ${e.clientY}px`;
       const target = e.target as Element;
-      dot.current.toggleAttribute("data-visible", target.tagName !== "IFRAME");
-      dot.current.toggleAttribute("data-hover", Boolean(target.closest?.("a, button")));
+      // Là où le curseur du système reste visible, le rond s'efface
+      const native = target.closest("iframe, dialog, textarea, select, input:not([type=checkbox], [type=radio])");
+      dot.current.toggleAttribute("data-visible", !native);
+      dot.current.toggleAttribute("data-hover", Boolean(target.closest("a, button, label")));
     };
     const onOut = (e: PointerEvent) => {
       const to = e.relatedTarget as Element | null;
@@ -103,11 +99,6 @@ export default function Effects() {
 
     let frame = requestAnimationFrame(function tick(time) {
       lenis.raf(time);
-      if (mouse && dot.current) {
-        x += (mouse.x - x) * 0.22;
-        y += (mouse.y - y) * 0.22;
-        dot.current.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-      }
       frame = requestAnimationFrame(tick);
     });
 

@@ -177,9 +177,10 @@
 .has-cursor .cursor-dot[data-hover] { scale: 2; }
 .has-cursor,
 .has-cursor :where(*) { cursor: none; }
-.has-cursor :where(a, button, label, select) { cursor: none !important; }
+.has-cursor :where(a, button, label) { cursor: none !important; }
 .has-cursor dialog, .has-cursor dialog * { cursor: auto !important; }
 .has-cursor :where(input, textarea) { cursor: text; }
+.has-cursor select { cursor: auto; }
 .has-cursor input:is([type="checkbox"], [type="radio"]) { cursor: none; }
 
 /* ---------- Ouverture : compteur et volet ---------- */
